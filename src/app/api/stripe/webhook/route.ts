@@ -13,6 +13,7 @@
  *         customer.subscription.deleted, invoice.payment_succeeded
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { getStripe, stripeWebhookSecret, isStripeEnabled } from '@/lib/stripe';
 import { db } from '@/lib/db';
 
@@ -47,6 +48,35 @@ export async function POST(request: NextRequest) {
       { success: false, error: `Invalid signature: ${err.message}` },
       { status: 400 }
     );
+  }
+
+  // ---- IDEMPOTENCY (Fix 9) ----
+  // Stripe retries webhooks on non-2xx responses. Without idempotency, a
+  // retried event would be processed twice (double subscription activation,
+  // double payment records, double audit logs). We persist a WebhookEvent
+  // row keyed by (provider, event_id) BEFORE processing; a unique-constraint
+  // violation (P2002) means we've already seen this event — acknowledge and
+  // skip. If processing fails we delete the row so a later retry can replay.
+  const eventId = event.id;
+  let webhookEventRecord: { id: string } | null = null;
+  try {
+    webhookEventRecord = await db.webhookEvent.create({
+      data: {
+        provider: 'stripe',
+        event_id: eventId,
+        event_type: event.type,
+        payload: { type: event.type, created: event.created } as Prisma.InputJsonValue,
+        status: 'processed',
+        processed_at: new Date(),
+      },
+      select: { id: true },
+    });
+  } catch (err: any) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      // Duplicate event already processed — ack and skip.
+      return NextResponse.json({ success: true, received: event.type, duplicate: true });
+    }
+    throw err;
   }
 
   try {
@@ -150,6 +180,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, received: event.type });
   } catch (error: any) {
     console.error('[Stripe webhook] processing error:', error);
+    // Release the idempotency lock so a Stripe retry can reprocess the event.
+    if (webhookEventRecord) {
+      try {
+        await db.webhookEvent.delete({ where: { id: webhookEventRecord.id } });
+      } catch (delErr) {
+        console.error('[Stripe webhook] failed to release idempotency lock:', delErr);
+      }
+    }
     return NextResponse.json(
       { success: false, error: 'Webhook processing failed' },
       { status: 500 }

@@ -29,7 +29,15 @@ export async function POST(request: NextRequest) {
       itnData[key] = String(value);
     }
 
-    console.log('PayFast ITN received:', JSON.stringify(itnData, null, 2));
+    // SECURITY (Fix 10A): never log PII. The ITN payload contains
+    // email_address, name_first, name_last, phone and other customer
+    // fields. Only the four operationally-relevant fields are logged.
+    console.log('PayFast ITN received:', JSON.stringify({
+      pf_payment_id: itnData.pf_payment_id || null,
+      m_payment_id: itnData.m_payment_id || null,
+      payment_status: itnData.payment_status || null,
+      amount_gross: itnData.amount_gross || null,
+    }));
 
     // SECURITY: Validate that the request comes from PayFast's servers
     const requestIp = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || null;
@@ -58,98 +66,142 @@ export async function POST(request: NextRequest) {
       return new NextResponse('INVALID', { status: 400 });
     }
 
-    // Find the payment record by payfast_payment_id (which we stored mPaymentId into)
-    const paymentRecord = await db.paymentRecord.findFirst({
-      where: { payfast_payment_id: mPaymentId },
-    });
-
-    if (!paymentRecord) {
-      console.error('PayFast ITN: Payment record not found for payfast_payment_id:', mPaymentId);
-      return new NextResponse('NOT_FOUND', { status: 404 });
+    // ---- IDEMPOTENCY (Fix 9) ----
+    // PayFast retries ITNs until it receives 200. Without idempotency a
+    // retried ITN would re-activate the subscription and create duplicate
+    // audit logs. We persist a WebhookEvent row keyed by (provider,
+    // event_id) where event_id = `pf_payment_id:m_payment_id` BEFORE
+    // processing; a unique-constraint violation (P2002) means we've
+    // already seen this ITN — ack and skip. If processing fails we
+    // delete the row so a later retry can replay.
+    const eventId = `${pfPaymentId || 'nopfid'}:${mPaymentId}`;
+    let webhookEventRecord: { id: string } | null = null;
+    try {
+      webhookEventRecord = await db.webhookEvent.create({
+        data: {
+          provider: 'payfast',
+          event_id: eventId,
+          event_type: `itn.${(paymentStatus || 'unknown').toLowerCase()}`,
+          payload: {
+            pf_payment_id: pfPaymentId || null,
+            m_payment_id: mPaymentId,
+            payment_status: paymentStatus,
+            amount_gross: amountGross || null,
+          } as Prisma.InputJsonValue,
+          status: 'processed',
+          processed_at: new Date(),
+        },
+        select: { id: true },
+      });
+    } catch (err: any) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        // Duplicate ITN — ack and skip.
+        console.log(`PayFast ITN: duplicate event ${eventId}, skipping`);
+        return new NextResponse('OK', { status: 200 });
+      }
+      throw err;
     }
 
-    // Build merged metadata
-    const existingMetadata = (paymentRecord.metadata && typeof paymentRecord.metadata === 'object')
-      ? (paymentRecord.metadata as Record<string, unknown>)
-      : {};
-    const newMetadata = {
-      ...existingMetadata,
-      pf_payment_id: pfPaymentId || null,
-      amount_gross: amountGross || null,
-      itn_data: itnData,
-    } as Prisma.InputJsonValue;
-
-    // Update the payment record based on payment status
-    if (paymentStatus === 'COMPLETE') {
-      await db.paymentRecord.update({
-        where: { id: paymentRecord.id },
-        data: {
-          status: 'completed',
-          paid_at: new Date(),
-          metadata: newMetadata,
-        },
+    try {
+      // Find the payment record by payfast_payment_id (which we stored mPaymentId into)
+      const paymentRecord = await db.paymentRecord.findFirst({
+        where: { payfast_payment_id: mPaymentId },
       });
 
-      // Activate the subscription if linked
-      if (paymentRecord.subscription_id) {
-        await db.userSubscription.update({
-          where: { id: paymentRecord.subscription_id },
-          data: { status: 'active' },
-        }).catch(err => console.error('PayFast ITN: Failed to activate subscription:', err));
+      if (!paymentRecord) {
+        console.error('PayFast ITN: Payment record not found for payfast_payment_id:', mPaymentId);
+        // Release the idempotency lock so PayFast can retry once the record exists.
+        await db.webhookEvent.delete({ where: { id: webhookEventRecord.id } }).catch(() => {});
+        return new NextResponse('NOT_FOUND', { status: 404 });
       }
 
-      // Also update the client's subscription_status to 'active'
-      try {
-        await db.client.update({
-          where: { id: paymentRecord.client_id },
-          data: { subscription_status: 'active' },
+      // Build merged metadata
+      const existingMetadata = (paymentRecord.metadata && typeof paymentRecord.metadata === 'object')
+        ? (paymentRecord.metadata as Record<string, unknown>)
+        : {};
+      const newMetadata = {
+        ...existingMetadata,
+        pf_payment_id: pfPaymentId || null,
+        amount_gross: amountGross || null,
+        itn_data: itnData,
+      } as Prisma.InputJsonValue;
+
+      // Update the payment record based on payment status
+      if (paymentStatus === 'COMPLETE') {
+        await db.paymentRecord.update({
+          where: { id: paymentRecord.id },
+          data: {
+            status: 'completed',
+            paid_at: new Date(),
+            metadata: newMetadata,
+          },
         });
-      } catch (clientErr) {
-        console.error('PayFast ITN: Failed to update client subscription status:', clientErr);
+
+        // Activate the subscription if linked
+        if (paymentRecord.subscription_id) {
+          await db.userSubscription.update({
+            where: { id: paymentRecord.subscription_id },
+            data: { status: 'active' },
+          }).catch(err => console.error('PayFast ITN: Failed to activate subscription:', err));
+        }
+
+        // Also update the client's subscription_status to 'active'
+        try {
+          await db.client.update({
+            where: { id: paymentRecord.client_id },
+            data: { subscription_status: 'active' },
+          });
+        } catch (clientErr) {
+          console.error('PayFast ITN: Failed to update client subscription status:', clientErr);
+        }
+
+        // Create audit log
+        await createAuditLog({
+          action: 'payment_complete',
+          resource_type: 'payment',
+          resource_id: paymentRecord.id,
+          details: { message: `Payment of R${amountGross} completed via PayFast`, pf_payment_id: pfPaymentId },
+        });
+
+        console.log(`PayFast ITN: Payment ${mPaymentId} completed successfully`);
+      } else if (paymentStatus === 'FAILED') {
+        await db.paymentRecord.update({
+          where: { id: paymentRecord.id },
+          data: {
+            status: 'failed',
+            metadata: newMetadata,
+          },
+        });
+
+        // Mark subscription as expired if linked
+        if (paymentRecord.subscription_id) {
+          await db.userSubscription.update({
+            where: { id: paymentRecord.subscription_id },
+            data: { status: 'expired' },
+          }).catch(err => console.error('PayFast ITN: Failed to expire subscription:', err));
+        }
+
+        await createAuditLog({
+          action: 'payment_failed',
+          resource_type: 'payment',
+          resource_id: paymentRecord.id,
+          details: { message: `Payment of R${amountGross} failed via PayFast`, pf_payment_id: pfPaymentId },
+        });
+
+        console.log(`PayFast ITN: Payment ${mPaymentId} failed`);
+      } else if (paymentStatus === 'PENDING') {
+        // Payment pending - just update the metadata
+        await db.paymentRecord.update({
+          where: { id: paymentRecord.id },
+          data: { metadata: newMetadata },
+        });
+
+        console.log(`PayFast ITN: Payment ${mPaymentId} pending`);
       }
-
-      // Create audit log
-      await createAuditLog({
-        action: 'payment_complete',
-        resource_type: 'payment',
-        resource_id: paymentRecord.id,
-        details: { message: `Payment of R${amountGross} completed via PayFast`, pf_payment_id: pfPaymentId },
-      });
-
-      console.log(`PayFast ITN: Payment ${mPaymentId} completed successfully`);
-    } else if (paymentStatus === 'FAILED') {
-      await db.paymentRecord.update({
-        where: { id: paymentRecord.id },
-        data: {
-          status: 'failed',
-          metadata: newMetadata,
-        },
-      });
-
-      // Mark subscription as expired if linked
-      if (paymentRecord.subscription_id) {
-        await db.userSubscription.update({
-          where: { id: paymentRecord.subscription_id },
-          data: { status: 'expired' },
-        }).catch(err => console.error('PayFast ITN: Failed to expire subscription:', err));
-      }
-
-      await createAuditLog({
-        action: 'payment_failed',
-        resource_type: 'payment',
-        resource_id: paymentRecord.id,
-        details: { message: `Payment of R${amountGross} failed via PayFast`, pf_payment_id: pfPaymentId },
-      });
-
-      console.log(`PayFast ITN: Payment ${mPaymentId} failed`);
-    } else if (paymentStatus === 'PENDING') {
-      // Payment pending - just update the metadata
-      await db.paymentRecord.update({
-        where: { id: paymentRecord.id },
-        data: { metadata: newMetadata },
-      });
-
-      console.log(`PayFast ITN: Payment ${mPaymentId} pending`);
+    } catch (processingErr) {
+      // Release the idempotency lock so PayFast can retry.
+      await db.webhookEvent.delete({ where: { id: webhookEventRecord.id } }).catch(() => {});
+      throw processingErr;
     }
 
     // Always return 200 to PayFast to acknowledge receipt

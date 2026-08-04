@@ -4,7 +4,7 @@
 
 import { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
-import { hasPermission, PERMISSIONS, type RoleKey } from '@/lib/auth';
+import { hasPermission, PERMISSIONS, isStaff, type RoleKey } from '@/lib/auth';
 import { sanitizeString } from '@/lib/security';
 import { apiResponse, apiError, requireAuth } from '@/lib/middleware';
 import { createAuditLog } from '@/lib/audit';
@@ -12,6 +12,25 @@ import { createAuditLog } from '@/lib/audit';
 // Valid enum values per schema
 const VALID_PRIORITIES = ['low', 'medium', 'high', 'urgent'];
 const VALID_STATUSES = ['pending', 'in_progress', 'completed', 'cancelled'];
+
+/**
+ * SECURITY (IDOR fix): verify that the requesting user is allowed to access
+ * the given task. Allowed if any of the following holds:
+ *   1. They are the assignee (`assigned_to === user.id`)
+ *   2. They own the case the task belongs to (via Case.client.user_id)
+ *   3. They are a staff member (any role in ROLE_GROUPS.ALL_STAFF)
+ *
+ * Returns `null` when access is allowed, otherwise an apiError response.
+ */
+function assertTaskOwnership(
+  task: { assigned_to: string; case: { client: { user_id: string } | null } | null },
+  user: { userId: string; role: string }
+): ReturnType<typeof apiError> | null {
+  if (isStaff(user.role as RoleKey)) return null;
+  if (task.assigned_to === user.userId) return null;
+  if (task.case?.client?.user_id && task.case.client.user_id === user.userId) return null;
+  return apiError('Forbidden: you do not have access to this task', 403, 'FORBIDDEN');
+}
 
 // GET - Get single task by ID
 export async function GET(
@@ -33,13 +52,25 @@ export async function GET(
       include: {
         assignee: { select: { id: true, full_name: true, email: true, role: true } },
         creator: { select: { id: true, full_name: true, email: true, role: true } },
-        case: { select: { id: true, case_ref: true, title: true, status: true } },
+        case: {
+          select: {
+            id: true,
+            case_ref: true,
+            title: true,
+            status: true,
+            client: { select: { user_id: true } },
+          },
+        },
       },
     });
 
     if (!task) {
       return apiError('Task not found', 404, 'TASK_NOT_FOUND');
     }
+
+    // IDOR fix: ownership / staff check
+    const forbidden = assertTaskOwnership(task, auth.user);
+    if (forbidden) return forbidden;
 
     return apiResponse(task);
   } catch (error) {
@@ -63,12 +94,29 @@ export async function PUT(
 
     const { id } = await params;
 
-    // Verify task exists
-    const existingTask = await db.task.findUnique({ where: { id } });
+    // Verify task exists — include the relations needed for the IDOR
+    // ownership check below. `include` keeps all Task scalar fields.
+    const existingTask = await db.task.findUnique({
+      where: { id },
+      include: {
+        case: {
+          select: {
+            id: true,
+            case_ref: true,
+            title: true,
+            client: { select: { user_id: true } },
+          },
+        },
+      },
+    });
 
     if (!existingTask) {
       return apiError('Task not found', 404, 'TASK_NOT_FOUND');
     }
+
+    // IDOR fix: ownership / staff check
+    const forbidden = assertTaskOwnership(existingTask, auth.user);
+    if (forbidden) return forbidden;
 
     const body = await request.json();
     const {
@@ -154,15 +202,25 @@ export async function DELETE(
 
     const { id } = await params;
 
-    // Verify task exists
+    // Verify task exists — include the relations needed for the IDOR
+    // ownership check below.
     const existingTask = await db.task.findUnique({
       where: { id },
-      select: { id: true, title: true },
+      select: {
+        id: true,
+        title: true,
+        assigned_to: true,
+        case: { select: { client: { select: { user_id: true } } } },
+      },
     });
 
     if (!existingTask) {
       return apiError('Task not found', 404, 'TASK_NOT_FOUND');
     }
+
+    // IDOR fix: ownership / staff check
+    const forbidden = assertTaskOwnership(existingTask, auth.user);
+    if (forbidden) return forbidden;
 
     await db.task.delete({ where: { id } });
 

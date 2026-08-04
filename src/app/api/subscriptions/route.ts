@@ -114,7 +114,7 @@ export async function POST(request: NextRequest) {
 
     // Body is optional — the frontend "Cancel Subscription" button sends no body
     // (defaults to action: 'cancel'). Parse defensively.
-    let body: { plan_id?: string; action?: string } = {};
+    let body: { plan_id?: string; action?: string; payment_reference?: string } = {};
     try {
       const text = await request.text();
       if (text.trim()) body = JSON.parse(text);
@@ -122,7 +122,7 @@ export async function POST(request: NextRequest) {
       // Malformed JSON — treat as empty body
       body = {};
     }
-    const { plan_id, action } = body;
+    const { plan_id, action, payment_reference } = body;
 
     // Find or create client profile
     let clientProfile = await db.client.findUnique({
@@ -180,7 +180,20 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Create/update subscription with plan selection
+    // Create/update subscription with plan selection.
+    //
+    // SECURITY FIX: Subscriptions may ONLY be created after a verified
+    // payment. Previously this endpoint let any authenticated user pick a
+    // plan_id and receive an active subscription without going through
+    // PayFast/Stripe — a direct payment bypass.
+    //
+    // The frontend "Cancel Subscription" button sends no body and is handled
+    // by the `action === 'cancel'` branch above (no payment needed — it only
+    // schedules cancellation of an already-paid subscription). The plan-creation
+    // path below now requires a `payment_reference` (PayFast `pf_payment_id` or
+    // Stripe `session_id`) that matches a completed PaymentRecord owned by
+    // this client. Webhook handlers (/api/payfast/notify, /api/stripe/webhook)
+    // create subscriptions independently of this endpoint.
     if (!plan_id) {
       return apiError('plan_id is required', 400, 'MISSING_PLAN_ID');
     }
@@ -192,6 +205,53 @@ export async function POST(request: NextRequest) {
 
     if (!plan || !plan.is_active) {
       return apiError('Invalid or inactive plan', 400, 'INVALID_PLAN');
+    }
+
+    // ---- Payment verification gate ----
+    if (!payment_reference || typeof payment_reference !== 'string') {
+      return apiError(
+        'A verified payment_reference is required to create or change a subscription',
+        402,
+        'PAYMENT_REQUIRED'
+      );
+    }
+
+    // Match the reference against either the PayFast payment id or the unified
+    // provider_payment_id (Stripe session/charge ID, or PayFast mPaymentId).
+    // The PaymentRecord must be (a) completed, (b) owned by this client, and
+    // (c) not already linked to an active subscription (anti-replay).
+    const payment = await db.paymentRecord.findFirst({
+      where: {
+        OR: [
+          { payfast_payment_id: payment_reference },
+          { provider_payment_id: payment_reference },
+        ],
+        client_id: clientProfile.id,
+      },
+      orderBy: { created_at: 'desc' },
+    });
+
+    if (!payment) {
+      return apiError('Payment not found for this account', 402, 'PAYMENT_NOT_FOUND');
+    }
+
+    if (payment.status !== 'completed') {
+      return apiError(
+        `Payment has not completed (status: ${payment.status})`,
+        402,
+        'PAYMENT_NOT_COMPLETED'
+      );
+    }
+
+    // Anti-replay: if this payment already activated a subscription, refuse.
+    if (payment.subscription_id) {
+      const linkedSub = await db.userSubscription.findUnique({
+        where: { id: payment.subscription_id },
+        select: { id: true, status: true },
+      });
+      if (linkedSub && linkedSub.status === 'active') {
+        return apiError('This payment has already been used', 409, 'PAYMENT_ALREADY_USED');
+      }
     }
 
     // Check for existing active subscription
@@ -221,6 +281,12 @@ export async function POST(request: NextRequest) {
         include: { plan: true },
       });
 
+      // Link the verified payment to this subscription (anti-replay).
+      await db.paymentRecord.update({
+        where: { id: payment.id },
+        data: { subscription_id: updated.id },
+      }).catch(err => console.error('[subscriptions] Failed to link payment:', err));
+
       // Update client subscription status
       await db.client.update({
         where: { id: clientProfile.id },
@@ -232,7 +298,7 @@ export async function POST(request: NextRequest) {
         action: 'subscription_plan_changed',
         resource_type: 'subscription',
         resource_id: updated.id,
-        details: { plan_name: plan.name, plan_slug: plan.slug },
+        details: { plan_name: plan.name, plan_slug: plan.slug, payment_reference },
       });
 
       return apiResponse({
@@ -265,6 +331,12 @@ export async function POST(request: NextRequest) {
       include: { plan: true },
     });
 
+    // Link the verified payment to this subscription (anti-replay).
+    await db.paymentRecord.update({
+      where: { id: payment.id },
+      data: { subscription_id: newSub.id },
+    }).catch(err => console.error('[subscriptions] Failed to link payment:', err));
+
     // Update client subscription status
     await db.client.update({
       where: { id: clientProfile.id },
@@ -285,7 +357,7 @@ export async function POST(request: NextRequest) {
       action: 'subscription_created',
       resource_type: 'subscription',
       resource_id: newSub.id,
-      details: { plan_name: plan.name, plan_slug: plan.slug },
+      details: { plan_name: plan.name, plan_slug: plan.slug, payment_reference },
     });
 
     return apiResponse({

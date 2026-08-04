@@ -62,12 +62,19 @@ export async function POST(request: NextRequest) {
       const token = randomBytes(32).toString('hex');
       const expiresAt = new Date(Date.now() + RESET_TOKEN_EXPIRY_HOURS * 60 * 60 * 1000);
 
-      // Store the token in OtpVerification (reused as password-reset token store)
+      // Store the token in OtpVerification (reused as password-reset token store).
+      //
+      // SECURITY FIX: set `purpose: 'password_reset'` so the reset-password
+      // endpoint can filter by purpose and only honour tokens minted here —
+      // otherwise any pending OTP (signup, verification) could be replayed
+      // to take over an account. The `purpose` column already exists on
+      // OtpVerification (default 'signup_otp') — no schema change required.
       try {
         await db.otpVerification.create({
           data: {
             email: normalizedEmail,
             otp_code: token,
+            purpose: 'password_reset',
             status: 'pending',
             expires_at: expiresAt,
             ip_address: request.headers.get('x-forwarded-for') || null,

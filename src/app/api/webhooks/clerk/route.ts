@@ -13,6 +13,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { Webhook } from 'svix';
 import { db } from '@/lib/db';
 import { isClerkEnabled, clerkWebhookSecret } from '@/lib/clerk-config';
@@ -32,14 +33,20 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Missing svix headers' }, { status: 400 });
   }
 
-  const payload = await request.json();
-  const body = JSON.stringify(payload);
+  // SECURITY FIX (Fix 10B): svix verifies signatures against the RAW request
+  // body bytes. Previously the code did `await request.json()` then
+  // `JSON.stringify(payload)` — the JSON round-trip changes whitespace /
+  // key ordering / number formatting, so the signature check would fail
+  // (or, worse, accept a payload that happened to round-trip cleanly).
+  // Read the raw text once, pass it to svix.verify, and JSON.parse it
+  // separately for processing.
+  const rawBody = await request.text();
 
   const wh = new Webhook(clerkWebhookSecret);
   let evt: any;
 
   try {
-    evt = wh.verify(body, {
+    evt = wh.verify(rawBody, {
       'svix-id': svixId,
       'svix-timestamp': svixTimestamp,
       'svix-signature': svixSignature,
@@ -50,6 +57,35 @@ export async function POST(request: NextRequest) {
 
   const eventType = evt.type;
   const data = evt.data;
+
+  // ---- IDEMPOTENCY (Fix 9) ----
+  // Clerk (via svix) retries delivery on non-2xx. Without idempotency a
+  // retried event would re-run user.created/updated/deleted handlers and
+  // create duplicate audit logs. We persist a WebhookEvent row keyed by
+  // (provider, event_id) where event_id = the svix-id header BEFORE
+  // processing; a unique-constraint violation (P2002) means we've already
+  // seen this event — ack and skip. If processing fails we delete the row
+  // so a later retry can replay.
+  let webhookEventRecord: { id: string } | null = null;
+  try {
+    webhookEventRecord = await db.webhookEvent.create({
+      data: {
+        provider: 'clerk',
+        event_id: svixId,
+        event_type: eventType || 'unknown',
+        payload: { type: eventType, object: data?.object || 'user' } as Prisma.InputJsonValue,
+        status: 'processed',
+        processed_at: new Date(),
+      },
+      select: { id: true },
+    });
+  } catch (err: any) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      // Duplicate event already processed — ack and skip.
+      return NextResponse.json({ success: true, duplicate: true });
+    }
+    throw err;
+  }
 
   try {
     switch (eventType) {
@@ -116,6 +152,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Clerk webhook error:', error);
+    // Release the idempotency lock so Clerk can retry.
+    if (webhookEventRecord) {
+      try {
+        await db.webhookEvent.delete({ where: { id: webhookEventRecord.id } });
+      } catch (delErr) {
+        console.error('[Clerk webhook] failed to release idempotency lock:', delErr);
+      }
+    }
     return NextResponse.json({ error: 'Webhook processing failed' }, { status: 500 });
   }
 }

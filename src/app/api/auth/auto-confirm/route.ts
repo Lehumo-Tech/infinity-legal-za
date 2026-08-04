@@ -48,17 +48,41 @@ export async function POST(request: NextRequest) {
     }
 
     // Security: Only confirm local users created within the last 30 minutes
-    // to prevent abuse of this endpoint for confirming old accounts
+    // to prevent abuse of this endpoint for confirming old accounts.
+    //
+    // SECURITY FIX: Build the `where` clause conditionally. Previously,
+    // `OR: [{ id: user_id || undefined }, { email: email || undefined }]`
+    // would degenerate into `OR: [{ id: undefined }, { email: undefined }]`
+    // when both identifiers were missing — Prisma interprets `undefined`
+    // filters as "no filter" so the OR matched ALL users. By only adding
+    // each branch when its value is present, we guarantee at least one
+    // concrete filter is applied.
     const THIRTY_MINUTES = 30 * 60 * 1000;
+    const normalizedEmail = email ? email.toLowerCase().trim() : undefined;
+
+    // Build a list of concrete identifier filters — only include the ones
+    // that are actually provided so Prisma never sees an `undefined` filter.
+    const identifierFilters: Record<string, string>[] = [];
+    if (user_id) identifierFilters.push({ id: user_id });
+    if (normalizedEmail) identifierFilters.push({ email: normalizedEmail });
+
+    if (identifierFilters.length === 0) {
+      // Should be unreachable due to the earlier guard, but fail safely.
+      return apiResponse({ confirmed: true, message: 'Email confirmation processed' });
+    }
+
+    const where: Record<string, unknown> = {
+      email_verified: false,
+      created_at: { gte: new Date(Date.now() - THIRTY_MINUTES) },
+    };
+    if (identifierFilters.length === 1) {
+      Object.assign(where, identifierFilters[0]);
+    } else {
+      where.OR = identifierFilters;
+    }
+
     const localUser = await db.user.findFirst({
-      where: {
-        OR: [
-          { id: user_id || undefined },
-          { email: email ? email.toLowerCase().trim() : undefined },
-        ],
-        email_verified: false,
-        created_at: { gte: new Date(Date.now() - THIRTY_MINUTES) },
-      },
+      where,
       select: { id: true },
     });
 

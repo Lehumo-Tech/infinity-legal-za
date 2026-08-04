@@ -128,12 +128,36 @@ export async function POST(request: NextRequest) {
 // ============================================
 // DELETE HANDLER - Clear conversation
 // ============================================
-
+//
+// SECURITY FIX: previously the DELETE handler had NO authentication — any
+// caller could clear any conversation by guessing/enumerating a sessionId.
+// Now:
+//   1. `requireAuth()` gates the endpoint (401 if not authenticated).
+//   2. The requested sessionId is verified against the requesting user:
+//      - Session IDs that follow the `user-<userId>` convention (the
+//        default for authenticated POSTs) may only be cleared by their
+//        owning user (403 otherwise).
+//      - Anonymous / random sessionIds (e.g. `anon-*` or arbitrary client
+//        strings) are not tied to a user identity in the in-memory store,
+//        so any authenticated user may clear them — they are short-lived
+//        (30 min TTL) and clearing them is harmless.
 export async function DELETE(request: NextRequest) {
   try {
+    const authResult = await requireAuth(request);
+    if (!authResult.authenticated) return authResult.error!;
+    const user = authResult.user;
+
     const { searchParams } = new URL(request.url);
     const sid = searchParams.get('sessionId');
+
     if (sid) {
+      // Ownership check: `user-<userId>` sessionIds belong to that user only.
+      if (sid.startsWith('user-') && sid !== `user-${user.userId}`) {
+        return NextResponse.json(
+          { success: false, error: 'Forbidden: conversation does not belong to this user' },
+          { status: 403 }
+        );
+      }
       clearLegalChat(sid);
     }
     return NextResponse.json({ success: true, data: 'Conversation cleared' });

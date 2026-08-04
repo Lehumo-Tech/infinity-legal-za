@@ -151,21 +151,12 @@ export async function POST(request: NextRequest) {
     const existing = results.filter((r) => r.status === 'already_exists').length;
     const errors = results.filter((r) => r.status === 'error').length;
 
+    // SECURITY FIX: do NOT return credentials (password / password_hash) in
+    // the response. The seed constants remain in source for bootstrap only;
+    // the response exposes only email, full_name, role and a `created` flag.
     return apiResponse({
       message: `Staff seeding complete: ${created} created, ${existing} already existed, ${errors} errors`,
       results,
-      credentials: results
-        .filter((r) => r.status === 'created')
-        .map((r) => {
-          const staff = STAFF_ACCOUNTS.find((s) => s.email === r.email)!;
-          return {
-            email: staff.email,
-            password: staff.password,
-            full_name: staff.full_name,
-            role: staff.role,
-            title: staff.title,
-          };
-        }),
     });
   } catch (error) {
     console.error('Staff seed error:', error);

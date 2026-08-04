@@ -4,7 +4,7 @@
 
 import { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
-import { hasPermission, PERMISSIONS, type RoleKey } from '@/lib/auth';
+import { hasPermission, PERMISSIONS, isStaff, type RoleKey } from '@/lib/auth';
 import { sanitizeString } from '@/lib/security';
 import { apiResponse, apiError, requireAuth } from '@/lib/middleware';
 import { createAuditLog } from '@/lib/audit';
@@ -12,6 +12,25 @@ import { createAuditLog } from '@/lib/audit';
 // Valid enum values per schema
 const VALID_STATUSES = ['uploading', 'uploaded', 'reviewing', 'approved', 'rejected', 'archived'];
 const VALID_DOCUMENT_TYPES = ['id_document', 'contract', 'court_filing', 'correspondence', 'evidence', 'financial', 'medical', 'police_report', 'affidavit', 'other'];
+
+/**
+ * SECURITY (IDOR fix): verify that the requesting user is allowed to access
+ * the given document. Allowed if any of the following holds:
+ *   1. They uploaded the document (`uploaded_by === user.id`)
+ *   2. They own the case the document belongs to (via Case.client.user_id)
+ *   3. They are a staff member (any role in ROLE_GROUPS.ALL_STAFF)
+ *
+ * Returns `null` when access is allowed, otherwise an apiError response.
+ */
+function assertDocumentOwnership(
+  document: { uploaded_by: string | null; case: { client: { user_id: string } | null } | null },
+  user: { userId: string; role: string }
+): ReturnType<typeof apiError> | null {
+  if (isStaff(user.role as RoleKey)) return null;
+  if (document.uploaded_by && document.uploaded_by === user.userId) return null;
+  if (document.case?.client?.user_id && document.case.client.user_id === user.userId) return null;
+  return apiError('Forbidden: you do not have access to this document', 403, 'FORBIDDEN');
+}
 
 // GET - Get single document by ID
 export async function GET(
@@ -31,7 +50,15 @@ export async function GET(
     const document = await db.document.findUnique({
       where: { id },
       include: {
-        case: { select: { id: true, case_ref: true, title: true, status: true } },
+        case: {
+          select: {
+            id: true,
+            case_ref: true,
+            title: true,
+            status: true,
+            client: { select: { user_id: true } },
+          },
+        },
         uploader: { select: { id: true, full_name: true, email: true, role: true } },
       },
     });
@@ -39,6 +66,10 @@ export async function GET(
     if (!document) {
       return apiError('Document not found', 404, 'DOCUMENT_NOT_FOUND');
     }
+
+    // IDOR fix: ownership / staff check
+    const forbidden = assertDocumentOwnership(document, auth.user);
+    if (forbidden) return forbidden;
 
     return apiResponse(document);
   } catch (error) {
@@ -63,12 +94,29 @@ export async function PUT(
 
     const { id } = await params;
 
-    // Verify document exists
-    const existingDoc = await db.document.findUnique({ where: { id } });
+    // Verify document exists — include the relations needed for the
+    // IDOR ownership check below.
+    const existingDoc = await db.document.findUnique({
+      where: { id },
+      include: {
+        case: {
+          select: {
+            id: true,
+            case_ref: true,
+            title: true,
+            client: { select: { user_id: true } },
+          },
+        },
+      },
+    });
 
     if (!existingDoc) {
       return apiError('Document not found', 404, 'DOCUMENT_NOT_FOUND');
     }
+
+    // IDOR fix: ownership / staff check
+    const forbidden = assertDocumentOwnership(existingDoc, auth.user);
+    if (forbidden) return forbidden;
 
     const body = await request.json();
     const {
@@ -146,15 +194,25 @@ export async function DELETE(
 
     const { id } = await params;
 
-    // Verify document exists
+    // Verify document exists — include the relations needed for the
+    // IDOR ownership check below.
     const existingDoc = await db.document.findUnique({
       where: { id },
-      select: { id: true, file_name: true },
+      select: {
+        id: true,
+        file_name: true,
+        uploaded_by: true,
+        case: { select: { client: { select: { user_id: true } } } },
+      },
     });
 
     if (!existingDoc) {
       return apiError('Document not found', 404, 'DOCUMENT_NOT_FOUND');
     }
+
+    // IDOR fix: ownership / staff check
+    const forbidden = assertDocumentOwnership(existingDoc, auth.user);
+    if (forbidden) return forbidden;
 
     await db.document.delete({ where: { id } });
 

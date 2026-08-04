@@ -398,7 +398,7 @@ export function CommunicationsView({ token, user, staff }: CommunicationsViewPro
         <TabsList className="bg-slate-100">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="logs">Message Logs</TabsTrigger>
-          <TabsTrigger value="settings">Settings</TabsTrigger>
+          {isManagement && <TabsTrigger value="settings">Settings</TabsTrigger>}
         </TabsList>
 
         {/* ============================== OVERVIEW TAB ============================== */}
@@ -748,7 +748,21 @@ export function CommunicationsView({ token, user, staff }: CommunicationsViewPro
 
         {/* ============================== SETTINGS TAB ============================== */}
         <TabsContent value="settings" className="space-y-6">
-          {/* Email Setup Instructions */}
+          {!isManagement ? (
+            <Card className="border-red-200 bg-red-50/40">
+              <CardContent className="p-8 text-center">
+                <div className="w-12 h-12 mx-auto rounded-full bg-red-100 flex items-center justify-center mb-3">
+                  <Shield className="w-6 h-6 text-red-500" />
+                </div>
+                <h3 className="text-lg font-semibold text-[#0c1e3c] mb-2">Access Restricted</h3>
+                <p className="text-sm text-slate-600 max-w-md mx-auto">
+                  The communications settings tab is restricted to management roles only.
+                  Please contact your administrator if you believe you should have access.
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+          <>
           <Card>
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
@@ -860,6 +874,8 @@ export function CommunicationsView({ token, user, staff }: CommunicationsViewPro
                 </div>
               </CardContent>
             </Card>
+          )}
+          </>
           )}
         </TabsContent>
       </Tabs>

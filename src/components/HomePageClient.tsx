@@ -31,6 +31,11 @@ import {
   DialogTitle, DialogTrigger, DialogFooter, DialogClose,
 } from '@/components/ui/dialog';
 import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel,
+  AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
+  AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+import {
   Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
 } from '@/components/ui/sheet';
 import {
@@ -45,6 +50,7 @@ import { LandingPage } from '@/components/LandingPage';
 import { LoginScreen } from '@/components/LoginScreen';
 import { PaymentWall } from '@/components/PaymentWall';
 import { CommunicationsView } from '@/components/CommunicationsView';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { useAuth } from '@/hooks/useAuth';
 import { formatRevenue } from '@/lib/format';
 
@@ -197,9 +203,12 @@ export default function HomePageClient() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showSignOutDialog, setShowSignOutDialog] = useState(false);
   const [loadingTimeout, setLoadingTimeout] = useState(false);
   const [subscription, setSubscription] = useState<any>(null);
   const loadingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const notificationsRef = useRef<HTMLDivElement | null>(null);
+  const userMenuRef = useRef<HTMLDivElement | null>(null);
 
   // Auth is handled by useAuth() hook - signIn/signOut are in the LoginScreen and topbar
   // The auth state (isAuthenticated, user, token) is derived from the auth context
@@ -214,6 +223,33 @@ export default function HomePageClient() {
       if (loadingTimerRef.current) clearTimeout(loadingTimerRef.current);
     };
   }, [authLoading]);
+
+  // Close notifications & user-menu dropdowns on click-outside or Escape
+  useEffect(() => {
+    if (!showNotifications && !showUserMenu) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (showNotifications && notificationsRef.current && !notificationsRef.current.contains(target)) {
+        setShowNotifications(false);
+      }
+      if (showUserMenu && userMenuRef.current && !userMenuRef.current.contains(target)) {
+        setShowUserMenu(false);
+      }
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowNotifications(false);
+        setShowUserMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [showNotifications, showUserMenu]);
 
   const loadDashboard = async (authToken?: string) => {
     const t = authToken || token;
@@ -692,7 +728,7 @@ export default function HomePageClient() {
               <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 font-mono pointer-events-none">⌘K</kbd>
             </div>
             {/* Notifications */}
-            <div className="relative">
+            <div className="relative" ref={notificationsRef}>
               <button
                 className={`relative p-2 hover:bg-slate-100 rounded-lg transition-all duration-200 ${notifications.filter(n => !n.is_read).length > 0 ? 'dot-notification' : ''}`}
                 onClick={() => setShowNotifications(!showNotifications)}
@@ -746,8 +782,10 @@ export default function HomePageClient() {
                 </div>
               )}
             </div>
+            {/* Theme toggle */}
+            <ThemeToggle />
             {/* User Avatar Dropdown */}
-            <div className="relative">
+            <div className="relative" ref={userMenuRef}>
               <button
                 onClick={() => { setShowUserMenu(!showUserMenu); setShowNotifications(false); }}
                 className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-slate-100 transition-all duration-200"
@@ -781,13 +819,34 @@ export default function HomePageClient() {
                     </div>
                   </div>
                   <div className="p-1">
-                    <button
-                      onClick={() => { signOut(); setShowUserMenu(false); }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-red-600 hover:bg-red-50 transition-colors duration-200"
-                    >
-                      <LogOut className="w-4 h-4" />
-                      <span>Sign Out</span>
-                    </button>
+                    <AlertDialog open={showSignOutDialog} onOpenChange={setShowSignOutDialog}>
+                      <AlertDialogTrigger asChild>
+                        <button
+                          onClick={() => setShowUserMenu(false)}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-red-600 hover:bg-red-50 transition-colors duration-200"
+                        >
+                          <LogOut className="w-4 h-4" />
+                          <span>Sign Out</span>
+                        </button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Sign out?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            You&apos;ll need to sign in again to access your dashboard.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction
+                            className="bg-destructive text-white hover:bg-destructive/90"
+                            onClick={() => { signOut(); setShowUserMenu(false); }}
+                          >
+                            Sign out
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
                   </div>
                 </div>
               )}

@@ -2,11 +2,68 @@
 
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
-import { CheckCircle2, AlertTriangle, RefreshCw, FileText, Shield, Lock, KeyRound, ArrowLeft } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, RefreshCw, FileText, Shield, Lock, KeyRound, ArrowLeft, Mail } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { useAuth } from '@/hooks/useAuth';
+import { ThemeToggle } from '@/components/ThemeToggle';
+
+// ============================================
+// Forgot-password helpers
+// ============================================
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * The reset email contains a link like:
+ *   https://infinitylegal.org/reset-password?token=<64-hex>
+ * Users may paste either the full URL or just the token. This helper
+ * extracts the token from either form.
+ */
+function extractToken(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  // Looks like a URL with a `token` query param?
+  if (/^https?:\/\//i.test(trimmed) || trimmed.includes('?token=')) {
+    try {
+      const url = new URL(trimmed);
+      const t = url.searchParams.get('token');
+      if (t) return t;
+    } catch {
+      // fall through to treating as raw token
+    }
+  }
+  return trimmed;
+}
+
+interface PasswordStrengthResult {
+  valid: boolean;
+  errors: string[];
+}
+
+/**
+ * Mirror of the server-side validatePasswordStrength (src/lib/auth.ts).
+ * Keeping this in sync gives the user immediate inline feedback without
+ * a round-trip — and the server still re-validates authoritatively.
+ */
+function validatePasswordStrength(password: string): PasswordStrengthResult {
+  const errors: string[] = [];
+  if (password.length < 8) errors.push('at least 8 characters');
+  if (!/[A-Z]/.test(password)) errors.push('an uppercase letter');
+  if (!/[a-z]/.test(password)) errors.push('a lowercase letter');
+  if (!/[0-9]/.test(password)) errors.push('a number');
+  if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) errors.push('a special character');
+  return { valid: errors.length === 0, errors };
+}
 
 interface LoginScreenProps {
   onLogin: (email: string, password: string) => void;
@@ -44,6 +101,20 @@ export function LoginScreen({ onLogin, loading, error, initialSignup, onBackToHo
   const [signupSuccess, setSignupSuccess] = useState('');
   const [signupError, setSignupError] = useState('');
   const [loginError, setLoginError] = useState(error);
+
+  // --------------------------------------------
+  // Forgot-password flow state (2-step dialog)
+  // --------------------------------------------
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotStep, setForgotStep] = useState<'request' | 'reset'>('request');
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotToken, setForgotToken] = useState('');
+  const [forgotNewPassword, setForgotNewPassword] = useState('');
+  const [forgotConfirmPassword, setForgotConfirmPassword] = useState('');
+  const [forgotLoading, setForgotLoading] = useState(false);
+  const [forgotError, setForgotError] = useState('');
+  const [forgotInfo, setForgotInfo] = useState('');
+  const [forgotFieldErrors, setForgotFieldErrors] = useState<Record<string, string>>({});
 
   const heroSlides = [
     { headline: 'Your rights, reinforced.', sub: 'Navigate consumer disputes with unlimited expert consultations and AI-powered oversight.' },
@@ -111,6 +182,138 @@ export function LoginScreen({ onLogin, loading, error, initialSignup, onBackToHo
       setSignupError('Network error. Please try again.');
     }
     setSignupLoading(false);
+  };
+
+  // --------------------------------------------
+  // Forgot-password handlers
+  // --------------------------------------------
+
+  const openForgotPassword = () => {
+    // Pre-fill with whatever email the user has already typed on the login form.
+    setForgotEmail(email || '');
+    setForgotStep('request');
+    setForgotToken('');
+    setForgotNewPassword('');
+    setForgotConfirmPassword('');
+    setForgotError('');
+    setForgotInfo('');
+    setForgotFieldErrors({});
+    setForgotLoading(false);
+    setForgotOpen(true);
+  };
+
+  const closeForgotPassword = () => {
+    setForgotOpen(false);
+  };
+
+  const handleRequestReset = async () => {
+    setForgotError('');
+    setForgotInfo('');
+    setForgotFieldErrors({});
+
+    const trimmedEmail = forgotEmail.trim();
+    if (!trimmedEmail) {
+      setForgotFieldErrors({ email: 'Email is required' });
+      return;
+    }
+    if (!EMAIL_REGEX.test(trimmedEmail)) {
+      setForgotFieldErrors({ email: 'Please enter a valid email address' });
+      return;
+    }
+
+    setForgotLoading(true);
+    try {
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ email: trimmedEmail.toLowerCase() }),
+      });
+      const json = await res.json().catch(() => ({}));
+      // The route ALWAYS returns 200 with a generic message (security best practice —
+      // it does not reveal whether the email exists). Treat any 2xx as success.
+      if (res.ok && json.success !== false) {
+        setForgotInfo(
+          json.data?.message ||
+            'If an account exists, a password reset link was sent to your email.',
+        );
+        setForgotStep('reset');
+      } else {
+        // Non-2xx (rate limit, CSRF, etc.) — surface the server message.
+        const msg = json.error?.message || 'Failed to send reset code. Please try again.';
+        setForgotError(msg);
+      }
+    } catch {
+      setForgotError('Network error. Please check your connection and try again.');
+    } finally {
+      setForgotLoading(false);
+    }
+  };
+
+  const handleResetPassword = async () => {
+    setForgotError('');
+    setForgotInfo('');
+    setForgotFieldErrors({});
+
+    const token = extractToken(forgotToken);
+    const newPassword = forgotNewPassword;
+    const confirmPassword = forgotConfirmPassword;
+
+    const fieldErrors: Record<string, string> = {};
+    if (!token) {
+      fieldErrors.token = 'Reset token is required. Paste the link or code from your email.';
+    }
+    const strength = validatePasswordStrength(newPassword);
+    if (!strength.valid) {
+      fieldErrors.newPassword = `Password must contain ${strength.errors.join(', ')}.`;
+    }
+    if (!confirmPassword) {
+      fieldErrors.confirmPassword = 'Please confirm your new password.';
+    } else if (newPassword !== confirmPassword) {
+      fieldErrors.confirmPassword = 'Passwords do not match.';
+    }
+    if (Object.keys(fieldErrors).length > 0) {
+      setForgotFieldErrors(fieldErrors);
+      return;
+    }
+
+    setForgotLoading(true);
+    try {
+      const res = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ token, password: newPassword }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success) {
+        // Success: close dialog after a short beat so the user sees the
+        // confirmation, then surface a hint on the login form.
+        setForgotInfo('Password reset! Please log in with your new password.');
+        setForgotError('');
+        // Pre-fill the login email so the user can sign straight in.
+        setEmail(forgotEmail.trim().toLowerCase());
+        setPassword('');
+        // Brief delay before close so the success message is readable.
+        setTimeout(() => {
+          setForgotOpen(false);
+          // Reset dialog state for next time it's opened.
+          setForgotStep('request');
+          setForgotToken('');
+          setForgotNewPassword('');
+          setForgotConfirmPassword('');
+          setForgotInfo('');
+          setForgotFieldErrors({});
+        }, 1400);
+      } else {
+        const msg = json.error?.message || 'Failed to reset password. Please try again.';
+        setForgotError(msg);
+      }
+    } catch {
+      setForgotError('Network error. Please check your connection and try again.');
+    } finally {
+      setForgotLoading(false);
+    }
   };
 
   const isLoading = signInLoading;
@@ -183,7 +386,11 @@ export function LoginScreen({ onLogin, loading, error, initialSignup, onBackToHo
       </div>
 
       {/* Right side - Form */}
-      <div className="w-full lg:w-[55%] flex items-center justify-center p-4 sm:p-8 md:p-12 bg-gradient-to-b from-white to-slate-50/50">
+      <div className="relative w-full lg:w-[55%] flex items-center justify-center p-4 sm:p-8 md:p-12 bg-gradient-to-b from-white to-slate-50/50">
+        {/* Theme toggle (top-right of form panel) */}
+        <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-10">
+          <ThemeToggle />
+        </div>
         <div className="w-full max-w-[400px] animate-fade-in-up">
           {onBackToHome && (
             <button onClick={onBackToHome} className="flex items-center gap-1.5 text-[12px] text-slate-400 hover:text-[#a88832] mb-8 transition-all duration-200 font-medium">
@@ -224,7 +431,16 @@ export function LoginScreen({ onLogin, loading, error, initialSignup, onBackToHo
                   <Input id="login-email" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="email@firm.co.za" className="mt-1.5 h-10 input-premium transition-all duration-200" />
                 </div>
                 <div>
-                  <Label htmlFor="login-password" className="text-[12px] font-medium text-slate-700">Password</Label>
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="login-password" className="text-[12px] font-medium text-slate-700">Password</Label>
+                    <button
+                      type="button"
+                      onClick={openForgotPassword}
+                      className="text-[12px] text-[#a88832] hover:text-[#8a6e28] hover:underline underline-offset-2 font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9a84c] focus-visible:ring-offset-1 rounded"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
                   <Input id="login-password" type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter your password" className="mt-1.5 h-10 input-premium transition-all duration-200" onKeyDown={e => e.key === 'Enter' && handleSignIn()} />
                 </div>
                 {loginError && (
@@ -336,6 +552,194 @@ export function LoginScreen({ onLogin, loading, error, initialSignup, onBackToHo
           </div>
         </div>
       </div>
+
+      {/* ============================================
+          Forgot Password Dialog (2-step flow)
+          ============================================ */}
+      <Dialog open={forgotOpen} onOpenChange={(open) => { if (!open && !forgotLoading) closeForgotPassword(); }}>
+        <DialogContent className="sm:max-w-[440px] card-premium">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-bold text-[#0c1e3c] tracking-tight flex items-center gap-2">
+              <KeyRound className="w-5 h-5 text-[#c9a84c]" aria-hidden="true" />
+              Reset your password
+            </DialogTitle>
+            <DialogDescription className="text-slate-500 text-[13px]">
+              {forgotStep === 'request'
+                ? 'Enter your account email and we\u2019ll send a secure reset link.'
+                : 'Paste the reset link (or token) from your email and choose a new password.'}
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* Info / success banner */}
+          {forgotInfo && (
+            <div
+              role="status"
+              className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-[12.5px] flex items-start gap-2 animate-scale-in"
+            >
+              <CheckCircle2 className="w-4 h-4 flex-shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{forgotInfo}</span>
+            </div>
+          )}
+
+          {/* Error banner */}
+          {forgotError && (
+            <div
+              role="alert"
+              className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-[12.5px] flex items-start gap-2 animate-scale-in"
+            >
+              <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{forgotError}</span>
+            </div>
+          )}
+
+          {/* ---------- Step 1: Request reset link ---------- */}
+          {forgotStep === 'request' && (
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="forgot-email" className="text-[12px] font-medium text-slate-700">
+                  Email
+                </Label>
+                <div className="relative mt-1.5">
+                  <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" aria-hidden="true" />
+                  <Input
+                    id="forgot-email"
+                    type="email"
+                    autoComplete="email"
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && !forgotLoading) handleRequestReset(); }}
+                    placeholder="email@firm.co.za"
+                    aria-invalid={!!forgotFieldErrors.email}
+                    aria-describedby={forgotFieldErrors.email ? 'forgot-email-error' : undefined}
+                    className="h-10 input-premium pl-9"
+                  />
+                </div>
+                {forgotFieldErrors.email && (
+                  <p id="forgot-email-error" className="mt-1.5 text-[12px] text-red-600">
+                    {forgotFieldErrors.email}
+                  </p>
+                )}
+              </div>
+              <DialogFooter className="pt-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={closeForgotPassword}
+                  disabled={forgotLoading}
+                  className="text-slate-600 hover:text-slate-900"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  onClick={handleRequestReset}
+                  disabled={forgotLoading}
+                  aria-busy={forgotLoading}
+                  className="btn-gold h-10 rounded-xl text-sm"
+                >
+                  {forgotLoading ? <RefreshCw className="w-4 h-4 animate-spin mr-2" aria-hidden="true" /> : null}
+                  {forgotLoading ? 'Sending\u2026' : 'Send reset link'}
+                </Button>
+              </DialogFooter>
+            </div>
+          )}
+
+          {/* ---------- Step 2: Reset password ---------- */}
+          {forgotStep === 'reset' && (
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="forgot-token" className="text-[12px] font-medium text-slate-700">
+                  Reset link or code
+                </Label>
+                <textarea
+                  id="forgot-token"
+                  value={forgotToken}
+                  onChange={(e) => setForgotToken(e.target.value)}
+                  placeholder="Paste the reset link from your email, or the token"
+                  aria-invalid={!!forgotFieldErrors.token}
+                  aria-describedby={forgotFieldErrors.token ? 'forgot-token-error' : undefined}
+                  rows={2}
+                  className="mt-1.5 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:border-destructive input-premium resize-none"
+                />
+                {forgotFieldErrors.token && (
+                  <p id="forgot-token-error" className="mt-1.5 text-[12px] text-red-600">
+                    {forgotFieldErrors.token}
+                  </p>
+                )}
+              </div>
+              <div>
+                <Label htmlFor="forgot-new-password" className="text-[12px] font-medium text-slate-700">
+                  New password
+                </Label>
+                <Input
+                  id="forgot-new-password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={forgotNewPassword}
+                  onChange={(e) => setForgotNewPassword(e.target.value)}
+                  placeholder="Min 8 chars, 1 uppercase, 1 number, 1 symbol"
+                  aria-invalid={!!forgotFieldErrors.newPassword}
+                  aria-describedby={forgotFieldErrors.newPassword ? 'forgot-new-password-error' : 'forgot-new-password-hint'}
+                  className="mt-1.5 h-10 input-premium"
+                />
+                {forgotFieldErrors.newPassword ? (
+                  <p id="forgot-new-password-error" className="mt-1.5 text-[12px] text-red-600">
+                    {forgotFieldErrors.newPassword}
+                  </p>
+                ) : (
+                  <p id="forgot-new-password-hint" className="mt-1.5 text-[11px] text-slate-400">
+                    Must include uppercase, lowercase, number, and a special character.
+                  </p>
+                )}
+              </div>
+              <div>
+                <Label htmlFor="forgot-confirm-password" className="text-[12px] font-medium text-slate-700">
+                  Confirm new password
+                </Label>
+                <Input
+                  id="forgot-confirm-password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={forgotConfirmPassword}
+                  onChange={(e) => setForgotConfirmPassword(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && !forgotLoading) handleResetPassword(); }}
+                  placeholder="Re-enter your new password"
+                  aria-invalid={!!forgotFieldErrors.confirmPassword}
+                  aria-describedby={forgotFieldErrors.confirmPassword ? 'forgot-confirm-password-error' : undefined}
+                  className="mt-1.5 h-10 input-premium"
+                />
+                {forgotFieldErrors.confirmPassword && (
+                  <p id="forgot-confirm-password-error" className="mt-1.5 text-[12px] text-red-600">
+                    {forgotFieldErrors.confirmPassword}
+                  </p>
+                )}
+              </div>
+              <DialogFooter className="pt-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => { setForgotStep('request'); setForgotError(''); setForgotFieldErrors({}); }}
+                  disabled={forgotLoading}
+                  className="text-slate-600 hover:text-slate-900"
+                >
+                  <ArrowLeft className="w-4 h-4 mr-1" aria-hidden="true" />
+                  Back
+                </Button>
+                <Button
+                  type="button"
+                  onClick={handleResetPassword}
+                  disabled={forgotLoading}
+                  aria-busy={forgotLoading}
+                  className="btn-gold h-10 rounded-xl text-sm"
+                >
+                  {forgotLoading ? <RefreshCw className="w-4 h-4 animate-spin mr-2" aria-hidden="true" /> : null}
+                  {forgotLoading ? 'Resetting\u2026' : 'Reset password'}
+                </Button>
+              </DialogFooter>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -50,10 +50,17 @@ export async function POST(request: NextRequest) {
       return apiError(`Password does not meet requirements: ${strengthCheck.errors.join(', ')}`, 400, 'WEAK_PASSWORD');
     }
 
-    // Verify the reset token (stored in OtpVerification)
+    // Verify the reset token (stored in OtpVerification).
+    //
+    // SECURITY FIX: filter by `purpose: 'password_reset'` so that an OTP
+    // issued for a different flow (e.g. signup_otp / email_verification)
+    // cannot be replayed to reset an arbitrary user's password. Previously
+    // the lookup matched any pending OTP with the same code regardless of
+    // its intended purpose.
     const resetRecord = await db.otpVerification.findFirst({
       where: {
         otp_code: token,
+        purpose: 'password_reset',
         status: 'pending',
         expires_at: { gte: new Date() },
       },

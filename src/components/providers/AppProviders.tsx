@@ -2,6 +2,7 @@
 
 /**
  * AppProviders — combines all client-side context providers:
+ * - ThemeProvider (next-themes — light/dark via .dark class on <html>)
  * - ClerkProvider (when Clerk is enabled)
  * - PostHogProvider (when PostHog is enabled)
  * - AuthProvider (local JWT auth — always available as fallback)
@@ -10,6 +11,7 @@
  */
 
 import React from 'react';
+import { ThemeProvider } from 'next-themes';
 import { AuthProvider } from '@/hooks/useAuth';
 import { isClerkEnabled, clerkPublishableKey, clerkSignInUrl, clerkSignUpUrl, clerkAfterSignInUrl, clerkAfterSignUpUrl } from '@/lib/clerk-config';
 import { isPostHogEnabled, posthogKey, posthogHost } from '@/lib/posthog-client';
@@ -86,13 +88,20 @@ function PostHogProviderWrapper({ children }: { children: React.ReactNode }) {
 // ============================================
 export function AppProviders({ children }: { children: React.ReactNode }) {
   return (
-    <ClerkProviderWrapper>
-      <PostHogProviderWrapper>
-        <AuthProvider>
-          {children}
-        </AuthProvider>
-      </PostHogProviderWrapper>
-    </ClerkProviderWrapper>
+    <ThemeProvider
+      attribute="class"
+      defaultTheme="light"
+      enableSystem
+      disableTransitionOnChange
+    >
+      <ClerkProviderWrapper>
+        <PostHogProviderWrapper>
+          <AuthProvider>
+            {children}
+          </AuthProvider>
+        </PostHogProviderWrapper>
+      </ClerkProviderWrapper>
+    </ThemeProvider>
   );
 }
 
