@@ -3084,3 +3084,34 @@ Stage Summary:
 - Key fix: Prisma provider realigned to SQLite (matching the actual DB file + .env URL) + Prisma client regenerated + schema pushed
 - Key fix: dev server launched via `start-stop-daemon --start --background` (the only backgrounding method that escapes the sandbox's cross-call process reaper); keepalive.pid holds the watchdog PID
 - Note for future agents: do NOT use `nohup &` or `setsid &` to start the dev server — they get reaped. Always use `start-stop-daemon --start --background --make-pidfile --pidfile <pidfile> --exec /bin/bash -- /home/z/my-project/keepalive.sh`
+
+---
+Task ID: CAROUSEL-FIX
+Agent: Main Agent
+Task: Fix "cannot see my carousel" — login screen carousel invisible to user
+
+Work Log:
+- Located the only carousel in the app: a custom rotating hero on the LoginScreen left panel (`src/components/LoginScreen.tsx`), 3 text slides ("Your rights, reinforced." / "Legal Plans from R99/month" / "Your Legacy, Fully Secured") with gold progress-bar indicators, auto-rotating every 5s
+- Verified source is syntactically correct (initial grep match was misleading — the `[heroSlide` looked corrupted but the actual line `const [heroSlide, setHeroSlide] = useState(0);` is fine)
+- Reproduced in Agent Browser: at desktop width (1440x900) the carousel renders correctly (region "Featured highlights" with all 3 slides + 3 nav buttons, no errors). At mobile width (390x844) the entire left panel was missing
+- Root cause: the left carousel panel used `hidden lg:flex lg:w-[45%]` — Tailwind `hidden` hides it below the `lg` breakpoint (1024px). The preview panel / mobile viewport is narrower than 1024px, so the user never saw the carousel
+- Restructured the login layout in `src/components/LoginScreen.tsx` to make the carousel visible on ALL breakpoints:
+  - Outer container: `min-h-screen flex` -> `min-h-screen flex flex-col lg:flex-row` (stack vertically on mobile, side-by-side on desktop)
+  - Left carousel panel: `hidden lg:flex lg:w-[45%]` -> `flex w-full h-64 sm:h-72 lg:h-auto lg:w-[45%]` (compact banner on mobile/tablet, full-height side panel on desktop)
+  - Branding block: added `hidden lg:block` so the logo/tagline don't duplicate on mobile (the form panel already shows a logo via `lg:hidden`)
+  - Slide content: `absolute bottom-24 left-12 right-12` -> `absolute inset-0 flex flex-col justify-center p-6 sm:p-8 lg:inset-auto lg:bottom-24 lg:left-12 lg:right-12 lg:p-0` (vertically centered in the compact mobile banner, bottom-anchored on desktop)
+  - Slide headline: `text-4xl xl:text-5xl` -> `text-2xl sm:text-3xl lg:text-4xl xl:text-5xl` (smaller on mobile)
+  - Divider + sub text: responsive widths/sizes
+  - Indicators: `bottom-10 left-12 right-12` -> `bottom-4 left-6 right-6 lg:bottom-10 lg:left-12 lg:right-12`
+  - Form panel: added `flex-1 lg:flex-none` so it fills remaining viewport height on mobile (no floating gap below the form)
+- Lint clean (`bun run lint` passes)
+- Agent Browser verification:
+  - Mobile 390x844: opened hamburger menu -> Sign In -> login screen now shows the carousel banner above the form. region "Featured highlights" present with all 3 slides + 3 nav buttons. Screenshot: login-mobile-carousel-fixed.png
+  - Desktop 1440x900: clicked Sign In -> carousel still renders as full-height left panel. Clicked 3rd nav button ("Your Legacy, Fully Secured") -> works. Auto-rotate confirmed. Screenshot: login-desktop-carousel-fixed.png
+  - No page errors at either breakpoint
+
+Stage Summary:
+- Login screen carousel is now visible on all screen sizes (mobile, tablet, desktop) instead of being hidden below 1024px
+- Mobile shows a compact h-64/h-72 navy gradient banner with vertically-centered rotating slide + gold progress indicators, stacked above the form
+- Desktop layout unchanged (45/55 side-by-side split with full-height carousel)
+- Sticky/balanced layout maintained: form panel uses flex-1 on mobile so no empty gap below

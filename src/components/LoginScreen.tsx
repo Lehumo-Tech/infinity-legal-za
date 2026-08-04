@@ -319,11 +319,13 @@ export function LoginScreen({ onLogin, loading, error, initialSignup, onBackToHo
   const isLoading = signInLoading;
 
   return (
-    <div className="min-h-screen flex">
+    <div className="min-h-screen flex flex-col lg:flex-row">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:bg-[#c9a84c] focus:text-[#0c1e3c] focus:px-4 focus:py-2 focus:rounded-lg focus:text-sm focus:font-semibold focus:shadow-lg">Skip to main content</a>
 
-      {/* Left side - Hero with premium navy gradient */}
-      <div className="hidden lg:flex lg:w-[45%] relative overflow-hidden gradient-navy">
+      {/* Left side - Hero carousel with premium navy gradient.
+          Visible on all breakpoints: compact banner on mobile/tablet,
+          full-height side panel on desktop (lg+). */}
+      <div className="flex w-full h-64 sm:h-72 lg:h-auto lg:w-[45%] relative overflow-hidden gradient-navy">
         <div className="absolute inset-0">
           {/* Geometric lines */}
           <svg className="absolute inset-0 w-full h-full opacity-[0.04]" xmlns="http://www.w3.org/2000/svg">
@@ -339,8 +341,8 @@ export function LoginScreen({ onLogin, loading, error, initialSignup, onBackToHo
           <div className="absolute bottom-0 left-0 w-80 h-80 bg-[#c9a84c]/[0.03] rounded-full blur-[60px]" />
         </div>
 
-        {/* Branding */}
-        <div className="absolute top-10 left-12 z-10">
+        {/* Branding (desktop only — mobile shows the logo in the form panel) */}
+        <div className="hidden lg:block absolute top-10 left-12 z-10">
           <Image src="/logo_legal_dark.png" alt="Infinity Legal SA" width={96} height={54} className="object-contain" />
           <p className="text-[10px] text-white/30 mt-1.5 tracking-[0.15em] uppercase" style={{ fontFamily: 'Georgia, serif' }}>Est. 2024 &middot; Sandton, SA</p>
         </div>
@@ -355,17 +357,17 @@ export function LoginScreen({ onLogin, loading, error, initialSignup, onBackToHo
             aria-label={`${slide.headline}`}
             className={`absolute inset-0 transition-all duration-1000 ${heroSlide === i ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}
           >
-            <div className="absolute bottom-24 left-12 right-12">
-              <h2 className="text-4xl xl:text-5xl font-bold text-white mb-4 tracking-tight leading-tight" style={{ fontFamily: 'Georgia, serif' }}>{slide.headline}</h2>
-              <div className="divider-gold w-16 mb-4" />
-              <p className="text-[#7a8fb0] text-base leading-relaxed max-w-sm">{slide.sub}</p>
+            <div className="absolute inset-0 flex flex-col justify-center p-6 sm:p-8 lg:inset-auto lg:bottom-24 lg:left-12 lg:right-12 lg:p-0">
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-bold text-white mb-3 lg:mb-4 tracking-tight leading-tight" style={{ fontFamily: 'Georgia, serif' }}>{slide.headline}</h2>
+              <div className="divider-gold w-12 sm:w-16 mb-3 lg:mb-4" />
+              <p className="text-[#7a8fb0] text-sm sm:text-base leading-relaxed max-w-sm">{slide.sub}</p>
             </div>
           </div>
         ))}
         </div>
 
         {/* Slide indicators - thin gold progress bar */}
-        <div className="absolute bottom-10 left-12 right-12 z-10" role="tablist" aria-label="Carousel navigation">
+        <div className="absolute bottom-4 left-6 right-6 lg:bottom-10 lg:left-12 lg:right-12 z-10" role="tablist" aria-label="Carousel navigation">
           <div className="flex gap-2 items-center">
             {heroSlides.map((slide, i) => (
               <button
@@ -386,7 +388,7 @@ export function LoginScreen({ onLogin, loading, error, initialSignup, onBackToHo
       </div>
 
       {/* Right side - Form */}
-      <div className="relative w-full lg:w-[55%] flex items-center justify-center p-4 sm:p-8 md:p-12 bg-gradient-to-b from-white to-slate-50/50">
+      <div className="relative w-full lg:w-[55%] flex-1 lg:flex-none flex items-center justify-center p-4 sm:p-8 md:p-12 bg-gradient-to-b from-white to-slate-50/50">
         {/* Theme toggle (top-right of form panel) */}
         <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-10">
           <ThemeToggle />
