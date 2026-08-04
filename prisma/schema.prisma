@@ -11,11 +11,11 @@
 //   Knowledge Base (legal articles).
 //
 // Provider notes:
-//   - Database: PostgreSQL (Neon serverless). Supports native arrays and
-//     enums. Some Json fields are retained for backward compatibility with
-//     API code that uses Prisma.JsonNull / Prisma.InputJsonValue — these are
-//     marked "was String[] in PG" and can be migrated to String[] in a
-//     coordinated schema + API refactor.
+//   - Database: SQLite (file-based, at /home/z/my-project/db/custom.db).
+//     SQLite has no native arrays or enums, so all list-like fields use
+//     Json? and enum-like fields use String with /// CHECK: comments
+//     (validated in the API layer). Some Json fields are marked
+//     "was String[] in PG" for historical context.
 //   - Enum-like String fields use /// CHECK: comments (validated in the API
 //     layer). Native Postgres enums can be adopted in a future migration.
 //   - Payment providers: Stripe AND PayFast coexist (selectable per
@@ -28,7 +28,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
