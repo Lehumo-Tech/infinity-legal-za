@@ -21,13 +21,15 @@ cd /home/z/my-project
 export NODE_OPTIONS="--max-old-space-size=2048 --max-semi-space-size=64"
 export NODE_ENV=development
 
-# Explicitly load .env so DATABASE_URL etc. are in the environment.
-# This prevents stale inherited env vars from overriding .env values.
-if [ -f .env ]; then
-  set -a
-  . ./.env
-  set +a
-fi
+# CRITICAL: Unset stale shell env var that overrides .env.
+# The sandbox shell has DATABASE_URL=file:/home/z/my-project/db/custom.db
+# (SQLite) which breaks Prisma (schema is postgresql). We must unset it
+# and re-export the correct Neon URL before starting the server.
+unset DATABASE_URL
+export DATABASE_URL="postgresql://neondb_owner:npg_u06rdIGapCcL@ep-calm-night-apefp276-pooler.c-7.us-east-1.aws.neon.tech/neondb?sslmode=require"
+export ENCRYPTION_KEY="6e43ea6a7e7e581f7958d5216584e5e9072a01c76ff95c5bf76412f1e2bb734e"
+export JWT_SECRET="cb5d76539a59ebbf870d50d983068cb7a9aeb22c94eb8a79b6519ae669b08cbf"
+export NEXT_PUBLIC_APP_URL="https://infinitylegal.org"
 
 # Kill any stale server on port 3000
 pkill -9 -f "next-server" 2>/dev/null
@@ -38,7 +40,7 @@ echo "[$(date)] sandbox watchdog starting (heap=2048MB, turbopack)..." >> keepal
 
 while true; do
   echo "[$(date)] starting next dev (turbopack)..." >> keepalive.log
-  node node_modules/.bin/next dev -p 3000 >> dev.log 2>&1
+  node node_modules/.bin/next dev -H :: -p 3000 >> dev.log 2>&1
   EXIT=$?
   echo "[$(date)] server exited with code $EXIT, restarting in 3s..." >> keepalive.log
   sleep 3
