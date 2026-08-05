@@ -3,32 +3,35 @@ $ next dev -p 3000
 - Local:         http://localhost:3000
 - Network:       http://21.0.3.65:3000
 - Environments: .env.local, .env
-✓ Ready in 293ms
-✓ Running next.config.ts took 340ms
+✓ Ready in 305ms
+✓ Running next.config.ts took 329ms
 - Experiments (use with caution):
   · clientTraceMetadata
 
- GET / 200 in 781ms (next.js: 91ms, proxy.ts: 180ms, application-code: 510ms)
- GET /api/auth/profile 401 in 172ms (next.js: 109ms, proxy.ts: 13ms, application-code: 50ms)
- GET /api/auth/profile 401 in 200ms (next.js: 175ms, proxy.ts: 19ms, application-code: 5ms)
+ GET / 200 in 3.8s (next.js: 3.0s, proxy.ts: 294ms, application-code: 509ms)
+ GET / 200 in 82ms (next.js: 11ms, proxy.ts: 7ms, application-code: 64ms)
+ GET /api/health 200 in 194ms (next.js: 91ms, proxy.ts: 5ms, application-code: 98ms)
+ GET / 200 in 196ms (next.js: 13ms, proxy.ts: 50ms, application-code: 134ms)
+ GET /api/auth/profile 401 in 54ms (next.js: 43ms, proxy.ts: 5ms, application-code: 6ms)
+ GET /api/auth/profile 401 in 85ms (next.js: 30ms, proxy.ts: 49ms, application-code: 6ms)
 [browser] Image with src "/logo_legal.png" was detected as the Largest Contentful Paint (LCP). Please add the `loading="eager"` property if this image is above the fold.
 Read more: https://nextjs.org/docs/app/api-reference/components/image#loading
- GET /api/showcase-slides 200 in 191ms (next.js: 84ms, proxy.ts: 12ms, application-code: 95ms)
+ GET /api/showcase-slides 200 in 218ms (next.js: 165ms, proxy.ts: 41ms, application-code: 12ms)
 [RateLimit] UPSTASH_REDIS_REST_URL/TOKEN not set — using in-memory rate limiter. This is fine for dev but INEFFECTIVE in serverless production (each cold start gets a fresh Map). Set UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN for distributed rate limiting.
- GET /api/pricing 200 in 357ms (next.js: 146ms, proxy.ts: 90ms, application-code: 120ms)
- GET /api/articles?limit=6 200 in 382ms (next.js: 229ms, proxy.ts: 85ms, application-code: 69ms)
- GET /api/showcase-slides 200 in 385ms (next.js: 238ms, proxy.ts: 87ms, application-code: 59ms)
- GET /api/pricing 200 in 386ms (next.js: 238ms, proxy.ts: 93ms, application-code: 55ms)
- GET /api/articles?limit=6 200 in 390ms (next.js: 241ms, proxy.ts: 93ms, application-code: 56ms)
- GET /api/health 200 in 51ms (next.js: 37ms, proxy.ts: 6ms, application-code: 8ms)
- GET / 200 in 81ms (next.js: 15ms, proxy.ts: 6ms, application-code: 60ms)
- GET /api/auth/profile 401 in 15ms (next.js: 6ms, proxy.ts: 4ms, application-code: 5ms)
- GET /api/auth/profile 401 in 11ms (next.js: 3ms, proxy.ts: 3ms, application-code: 5ms)
-[browser] Image with src "/logo_legal.png" was detected as the Largest Contentful Paint (LCP). Please add the `loading="eager"` property if this image is above the fold.
-Read more: https://nextjs.org/docs/app/api-reference/components/image#loading
- GET /api/showcase-slides 200 in 105ms (next.js: 40ms, proxy.ts: 30ms, application-code: 35ms)
- GET /api/pricing 200 in 130ms (next.js: 57ms, proxy.ts: 31ms, application-code: 42ms)
- GET /api/articles?limit=6 200 in 129ms (next.js: 56ms, proxy.ts: 33ms, application-code: 41ms)
- GET /api/showcase-slides 200 in 131ms (next.js: 69ms, proxy.ts: 34ms, application-code: 28ms)
- GET /api/pricing 200 in 131ms (next.js: 75ms, proxy.ts: 34ms, application-code: 22ms)
- GET /api/articles?limit=6 200 in 132ms (next.js: 77ms, proxy.ts: 34ms, application-code: 21ms)
+ GET /api/pricing 200 in 476ms (next.js: 230ms, proxy.ts: 67ms, application-code: 179ms)
+ GET /api/articles?limit=6 200 in 468ms (next.js: 349ms, proxy.ts: 68ms, application-code: 51ms)
+ GET /api/showcase-slides 200 in 207ms (next.js: 10ms, proxy.ts: 176ms, application-code: 21ms)
+ GET /api/pricing 200 in 103ms (next.js: 30ms, proxy.ts: 11ms, application-code: 62ms)
+ GET /api/articles?limit=6 200 in 111ms (next.js: 58ms, proxy.ts: 14ms, application-code: 38ms)
+ GET / 200 in 87ms (next.js: 5ms, proxy.ts: 6ms, application-code: 75ms)
+ GET / 200 in 46ms (next.js: 3ms, proxy.ts: 4ms, application-code: 38ms)
+ GET / 200 in 45ms (next.js: 3ms, proxy.ts: 4ms, application-code: 38ms)
+ GET / 200 in 42ms (next.js: 3ms, proxy.ts: 5ms, application-code: 35ms)
+ GET /api/auth/profile 401 in 15ms (next.js: 3ms, proxy.ts: 4ms, application-code: 7ms)
+ GET /api/auth/profile 401 in 10ms (next.js: 2ms, proxy.ts: 3ms, application-code: 4ms)
+ GET /api/showcase-slides 200 in 15ms (next.js: 5ms, proxy.ts: 4ms, application-code: 5ms)
+ GET /api/pricing 200 in 20ms (next.js: 2ms, proxy.ts: 11ms, application-code: 7ms)
+ GET /api/articles?limit=6 200 in 13ms (next.js: 3ms, proxy.ts: 3ms, application-code: 7ms)
+ GET /api/showcase-slides 200 in 11ms (next.js: 2ms, proxy.ts: 4ms, application-code: 5ms)
+ GET /api/articles?limit=6 200 in 12ms (next.js: 3ms, proxy.ts: 3ms, application-code: 6ms)
+ GET /api/pricing 200 in 11ms (next.js: 3ms, proxy.ts: 3ms, application-code: 5ms)

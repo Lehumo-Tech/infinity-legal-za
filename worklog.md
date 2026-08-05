@@ -3695,3 +3695,30 @@ Stage Summary:
 - **Pre-existing TS errors fixed**: 5 errors in `db-queries.ts` (caused by PII extension type widening) resolved. `tsc --noEmit` passes clean.
 - **All verification passed**: lint ✓, tsc ✓, dev server ✓, Agent Browser e2e ✓.
 - **Net security posture improvement**: Production CSP is now `unsafe-eval`-free (major XSS vector closed). Secrets can no longer silently fall back to publicly-known dev strings. Database cascades work correctly (deleting a user/case no longer throws FK constraint errors). PayFast can no longer silently route real payments to sandbox. Report endpoint can no longer be abused for bandwidth amplification.
+
+---
+Task ID: fix-preview
+Agent: main (Z.ai Code)
+Task: Fix broken preview (dev server had died; user reported "fix preview").
+
+Work Log:
+- Diagnosed: `ps aux` showed NO `next-server`/`bun run dev` processes; `curl http://localhost:3000/` returned HTTP 000 (connection refused); port 3000 was free. `dev.log` tail showed the server HAD been running (Next.js 16.3.0 Turbopack, serving 200s) but the process was gone — likely killed when the prior session's shell exited (was started with `nohup ... & disown` which doesn't fully detach; `setsid` is required to reparent to PID 1).
+- Verified `.env.local` exists with all required secrets (JWT_SECRET, ENCRYPTION_KEY, DATABASE_URL, PAYFAST_*, UPSTASH_*) — the security-hardening task made JWT_SECRET/ENCRYPTION_KEY mandatory (app throws on module load if missing), so this was a prerequisite check.
+- Restarted dev server with full detachment: `setsid bash -c 'bun run dev > dev.log 2>&1 &'`. This reparents the process group to PID 1 so it survives parent shell exit (the failure mode that killed the previous instance).
+- Confirmed startup: `next-server (v16.3.0)` PID 8339 listening on port 3000. `GET /` → 200 in 82ms. `GET /api/health` → 200 `{"status":"healthy","database":"connected"}`.
+- Agent Browser end-to-end verification:
+  - Opened `http://localhost:3000/` → page title "Infinity Legal | South Africa's Premier Legal Services Platform".
+  - `agent-browser errors` → empty (no page errors).
+  - `agent-browser console` → only benign warnings (React DevTools suggestion, HMR connected, LCP image warning for `/logo_legal.png`). No errors, no exceptions.
+  - Interactive snapshot confirmed full page renders: nav header (logo, Free AI Intake, Ask AI, Platform, Pricing, Articles, Sign In, Get Started), hero "Your Rights, Reinforced.", 6 feature cards (AI Legal Assistant, Case Management, Communications, Document Vault, Analytics & Insights, Built for South Africa), showcase carousel (3 slides + prev/next + tab indicators), AI intake form (Full Name, Email, Phone, Case Type dropdown with 12 options, urgency radios Low/Medium/High/Critical, matter description, 2 POPIA consent checkboxes, "Get Free AI Analysis" button correctly disabled until valid), AI chat ("Ask about any legal matter." with input + Send button disabled until text), pricing section with Monthly/Annual -15% toggle, articles section (3 cards), security section (POPIA Compliant, 256-bit Encryption, 90-Day Password Policy, Full Audit Trail), footer (PLATFORM / PRACTICE AREAS / CONTACT columns + Privacy Policy / Terms of Service / POPIA Notice links).
+  - Tested AI chat interaction: filled the chat textbox → "Send message" button changed from `disabled` to enabled. ✓
+  - Tested pricing toggle: clicked "Annual -15%" → no errors, toggle state updated. ✓
+  - Scrolled to bottom → footer renders correctly with all columns and legal links. ✓
+- Stability check after 1m12s uptime: PID 8339 still alive, `/` still 200.
+
+Stage Summary:
+- **Root cause**: dev server process died (prior session used `nohup & disown` which doesn't survive parent shell exit in this sandbox; needs `setsid` to reparent to PID 1).
+- **Fix**: restarted with `setsid bash -c 'bun run dev > dev.log 2>&1 &'` — process now fully orphaned to PID 1, will survive shell exits.
+- **Verification**: Agent Browser confirms the homepage renders fully with no errors. All interactive elements work (AI chat input enables send button, pricing toggle switches billing period, footer present with all legal/POPIA links).
+- **Server**: Next.js 16.3.0 (Turbopack), PID 8339, port 3000, `/api/health` → healthy with sqlite connected.
+- **No code changes needed** — the codebase was intact; only the dev server process had died. All prior security-remediation work (secrets, Next 16.3.0 upgrade, rate limiting, PII encryption, onDelete cascades, CSP hardening) remains in place and functional.
