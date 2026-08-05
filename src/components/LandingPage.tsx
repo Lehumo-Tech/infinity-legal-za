@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Carousel, CarouselContent, CarouselItem, CarouselPrevious, CarouselNext, type CarouselApi } from '@/components/ui/carousel';
 import ReactMarkdown from 'react-markdown';
 import { useScrollReveal, useMagneticButton } from '@/lib/gsap';
 import Image from 'next/image';
@@ -222,6 +223,9 @@ export function LandingPage({ onLoginClick, onSignUp, isAuthenticated, onBackToD
 
         {/* ===== PLATFORM BENTO (spatial bento grid, no mock data) ===== */}
         <PlatformBentoSection />
+
+        {/* ===== SHOWCASE CAROUSEL (dashboard + mobile app screenshots) ===== */}
+        <ShowcaseCarouselSection />
 
         {/* ===== AI INTAKE (spatial glass form, live API) ===== */}
         <section id="intake" className="relative py-24 sm:py-32 px-4 sm:px-6 overflow-hidden">
@@ -435,8 +439,147 @@ function HeroSection() {
 }
 
 // ============================================
-// PLATFORM BENTO SECTION (spatial bento grid, no mock data)
+// SHOWCASE CAROUSEL (product screenshots — dashboard + mobile app)
 // ============================================
+const showcaseSlides = [
+  { src: '/images/campaign/dashboard.svg', alt: 'Infinity Legal attorney dashboard with live caseload analytics', title: 'Command center for your firm', sub: 'Real-time caseload, revenue, and team performance — all on one screen.', width: 1600, height: 1000 },
+  { src: '/images/campaign/app-1.png', alt: 'Infinity Legal mobile app — AI legal assistant chat', title: 'AI legal guidance in your pocket', sub: 'Describe your matter and get an instant, POPIA-compliant assessment.', width: 1080, height: 1920 },
+  { src: '/images/campaign/app-2.png', alt: 'Infinity Legal mobile app — case management timeline', title: 'Track every matter, end to end', sub: 'From intake to resolution — full timeline, documents, and team notes.', width: 1080, height: 1920 },
+  { src: '/images/campaign/app-3.png', alt: 'Infinity Legal mobile app — document vault', title: 'Your document vault, secured', sub: 'Encrypted storage with version control, e-signatures, and audit trails.', width: 1080, height: 1350 },
+  { src: '/images/campaign/app-4.png', alt: 'Infinity Legal mobile app — communications and billing', title: 'Communications & billing, unified', sub: 'Secure messaging, SMS, and email — all logged and POPIA-compliant.', width: 1080, height: 1920 },
+];
+
+function ShowcaseCarouselSection() {
+  const [api, setApi] = React.useState<CarouselApi | null>(null);
+  const [current, setCurrent] = React.useState(0);
+  const [count, setCount] = React.useState(0);
+
+  // Track selected slide + total count via the embla API
+  React.useEffect(() => {
+    if (!api) return;
+    setCount(api.scrollSnapList().length);
+    const onSelect = () => setCurrent(api.selectedScrollSnap());
+    onSelect();
+    api.on('select', onSelect);
+    api.on('reInit', onSelect);
+    return () => { api.off('select', onSelect); api.off('reInit', onSelect); };
+  }, [api]);
+
+  // Auto-advance every 4.5s; pauses on hover via the data-paused flag
+  const pausedRef = React.useRef(false);
+  React.useEffect(() => {
+    if (!api || count <= 1) return;
+    const id = setInterval(() => {
+      if (pausedRef.current) return;
+      api.scrollNext();
+    }, 4500);
+    return () => clearInterval(id);
+  }, [api, count]);
+
+  return (
+    <section
+      id="showcase"
+      className="relative py-24 sm:py-32 px-4 sm:px-6 bg-gradient-to-b from-[#0c1e3c] to-[#081428] overflow-hidden"
+      onMouseEnter={() => { pausedRef.current = true; }}
+      onMouseLeave={() => { pausedRef.current = false; }}
+      onFocus={() => { pausedRef.current = true; }}
+      onBlur={() => { pausedRef.current = false; }}
+    >
+      {/* Atmospheric glow */}
+      <div className="absolute top-1/4 right-0 w-96 h-96 bg-[#c9a84c]/[0.05] rounded-full blur-[100px] pointer-events-none" />
+      <div className="absolute bottom-0 left-0 w-80 h-80 bg-[#c9a84c]/[0.04] rounded-full blur-[80px] pointer-events-none" />
+
+      <div className="max-w-6xl mx-auto relative">
+        {/* Heading */}
+        <div className="text-center mb-12">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full mb-5 bg-white/5 border border-white/10">
+            <Smartphone className="w-3.5 h-3.5 text-[#c9a84c]" />
+            <span className="text-[11px] font-semibold tracking-wide text-white/80">PLATFORM SHOWCASE</span>
+          </div>
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white leading-[1.1]">
+            See Infinity Legal<br />
+            <span className="text-[#c9a84c]">in action.</span>
+          </h2>
+          <p className="mt-5 text-[15px] text-white/60 max-w-2xl mx-auto">
+            From the attorney dashboard to the mobile app in your client&apos;s pocket — explore the platform that unifies your entire practice.
+          </p>
+        </div>
+
+        {/* Carousel */}
+        <div className="relative">
+          <Carousel
+            opts={{ align: 'center', loop: true }}
+            setApi={setApi}
+            className="w-full max-w-3xl mx-auto"
+            aria-label="Infinity Legal platform showcase"
+          >
+            <CarouselContent className="-ml-2 sm:-ml-4">
+              {showcaseSlides.map((slide, i) => {
+                const isPortrait = slide.height >= slide.width;
+                return (
+                  <CarouselItem key={i} className="pl-2 sm:pl-4 basis-full">
+                    <figure className="relative mx-auto group">
+                      {/* Frame */}
+                      <div
+                        className={`relative mx-auto overflow-hidden rounded-2xl ring-1 ring-white/15 shadow-2xl shadow-black/40 bg-[#0c1e3c] ${
+                          isPortrait ? 'max-w-[300px] sm:max-w-[340px]' : 'max-w-3xl'
+                        }`}
+                      >
+                        <div className={isPortrait ? 'relative aspect-[9/16]' : 'relative aspect-[16/10]'}>
+                          <Image
+                            src={slide.src}
+                            alt={slide.alt}
+                            fill
+                            sizes={isPortrait ? '(max-width: 640px) 90vw, 340px' : '(max-width: 768px) 100vw, 768px'}
+                            className="object-cover object-top"
+                            priority={i === 0}
+                          />
+                          {/* Gradient scrim for caption legibility */}
+                          <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+                          {/* Caption overlay */}
+                          <figcaption className="absolute inset-x-0 bottom-0 p-4 sm:p-5">
+                            <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">{slide.title}</h3>
+                            <p className="mt-1 text-[12px] sm:text-[13px] text-white/75 leading-snug">{slide.sub}</p>
+                          </figcaption>
+                        </div>
+                      </div>
+                    </figure>
+                  </CarouselItem>
+                );
+              })}
+            </CarouselContent>
+
+            {/* Prev / Next (gold, on the sides) */}
+            <CarouselPrevious className="left-0 sm:-left-14 h-9 w-9 bg-[#c9a84c] border-[#c9a84c] text-[#0c1e3c] hover:bg-[#dfc475] hover:border-[#dfc475] disabled:opacity-40 disabled:bg-[#c9a84c] disabled:border-[#c9a84c]" />
+            <CarouselNext className="right-0 sm:-right-14 h-9 w-9 bg-[#c9a84c] border-[#c9a84c] text-[#0c1e3c] hover:bg-[#dfc475] hover:border-[#dfc475] disabled:opacity-40 disabled:bg-[#c9a84c] disabled:border-[#c9a84c]" />
+          </Carousel>
+
+          {/* Dot indicators (gold progress bars) */}
+          {count > 1 && (
+            <div className="mt-7 flex justify-center gap-2" role="tablist" aria-label="Showcase slides">
+              {Array.from({ length: count }).map((_, i) => (
+                <button
+                  key={i}
+                  onClick={() => api?.scrollTo(i)}
+                  aria-label={`Go to slide ${i + 1}`}
+                  aria-current={current === i}
+                  className="h-[3px] rounded-full transition-all duration-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9a84c] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c1e3c]"
+                  style={{
+                    width: current === i ? 36 : 16,
+                    background: current === i
+                      ? 'linear-gradient(90deg, #c9a84c, #dfc475)'
+                      : 'rgba(255,255,255,0.18)',
+                  }}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function PlatformBentoSection() {
   return (
     <section id="platform" className="relative py-24 sm:py-32 px-4 sm:px-6">

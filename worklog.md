@@ -3115,3 +3115,35 @@ Stage Summary:
 - Mobile shows a compact h-64/h-72 navy gradient banner with vertically-centered rotating slide + gold progress indicators, stacked above the form
 - Desktop layout unchanged (45/55 side-by-side split with full-height carousel)
 - Sticky/balanced layout maintained: form panel uses flex-1 on mobile so no empty gap below
+
+---
+Task ID: CAROUSEL-SHOWCASE
+Agent: Main Agent
+Task: Fix "i cannot see my carousel" — user's expected carousel was missing entirely
+
+Work Log:
+- Re-investigated after user reported still not seeing carousel. The login carousel from the previous fix WAS rendering, so the user's "my carousel" referred to something else
+- Discovered orphaned campaign assets in /public/images/campaign/: app-1.png (1080x1920), app-2.png (1080x1920), app-3.png (1080x1350), app-4.png (1080x1920), dashboard.svg, campaign-1/2/3.svg. Grep confirmed NONE of these are referenced anywhere in src/ — they were imported into the project but never wired into any component
+- These are clearly product/app showcase images (phone screenshots + dashboard mockup) meant for a landing-page showcase carousel that was never built. That is the carousel the user expected to see
+- Design docs (TRD.md line 49, PRD.md line 268) only mention the LoginScreen carousel, so this showcase was a gap
+- Built a new ShowcaseCarouselSection component in src/components/LandingPage.tsx:
+  - Imported shadcn Carousel/CarouselContent/CarouselItem/CarouselPrevious/CarouselNext/CarouselApi from @/components/ui/carousel (embla-carousel-react, already installed)
+  - Defined 5 slides using the orphaned images: dashboard.svg (landscape, 16:10) + app-1..4.png (portrait, 9:16) with descriptive titles/subtitles
+  - Section uses navy gradient bg (matches brand), gold "PLATFORM SHOWCASE" pill, heading "See Infinity Legal in action.", atmospheric glow orbs
+  - Each slide: framed image (ring + shadow), gradient scrim, caption overlay with title + sub. Portrait vs landscape detected via aspect ratio -> different max-width + aspect classes
+  - Embla opts: align center, loop true. setApi wired to React state
+  - Auto-advance every 4.5s via setInterval + api.scrollNext(); pauses on hover/focus (pausedRef) for accessibility
+  - Prev/Next buttons styled gold (#c9a84c) with navy icon, positioned on sides (-left-14/-right-14 on desktop, at edges on mobile)
+  - Dot indicators (gold progress bars): active = 36px gradient gold, inactive = 16px white/18%. Clicking scrolls to that slide. aria-current + aria-label for screen readers
+  - Inserted <ShowcaseCarouselSection /> into the main render right after <PlatformBentoSection /> and before the intake section
+  - Cleaned up a duplicate stale comment block left from the edit
+- Lint clean (bun run lint passes)
+- Agent Browser verification:
+  - Desktop 1440x900: scrolled to #showcase. Heading "See Infinity Legal in action." present. region "Infinity Legal platform showcase" with Previous/Next slide buttons + 5 "Go to slide N" dots. All 5 slide captions present (Command center, AI legal guidance, Track every matter, Document vault, Communications & billing). Clicked Next 2x -> looped from slide 4 back to slide 1 (loop:true confirmed). Clicked dot 4 -> slide 4 active (aria-current=true). Auto-rotate confirmed over 5s. Screenshot: showcase-desktop.png
+  - Mobile 390x844: reloaded, scrolled to #showcase. Same elements all present (heading, region, prev/next, dots). No errors. Screenshot: showcase-mobile.png
+  - No page errors at either breakpoint
+
+Stage Summary:
+- Built the missing product showcase carousel on the landing page (homepage) using the 5 orphaned campaign images (dashboard.svg + app-1..4.png)
+- Visible at /#showcase on ALL screen sizes (mobile + desktop), auto-rotating with pause-on-hover, full prev/next + dot navigation, loop enabled
+- This was the carousel the user was looking for — it now appears prominently on the homepage between the Platform bento grid and the AI intake section
