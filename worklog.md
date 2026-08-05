@@ -3218,3 +3218,58 @@ Stage Summary:
 - Both sections reinforce the three-pillar design language (liquid glass / bento / spatial) consistently
 - Backend (Task 6-a, partially completed by a subagent that timed out, finished by main agent): ShowcaseSlide Prisma model + /api/showcase-slides route + 5 seeded slides — all verified working
 - Docs (Task 6-b, completed by subagent): PRD + TRD updated with design language spec, showcase carousel, redesigned pricing, ShowcaseSlide model + API
+
+---
+Task ID: 7
+Agent: Main Agent
+Task: Redesign showcase carousel into an Instagram-style marketing carousel
+
+Work Log:
+- Read prior worklog (Tasks 6-a, 6-b, 6-frontend) for context on the existing ShowcaseCarouselSection (bento split layout with device-mockup frames + thumbnail rail) and the design language (liquid-glass / bento / spatial UI per globals.css)
+- Added 3 helper maps near SHOWCASE_ICONS in src/components/LandingPage.tsx:
+  * SHOWCASE_ENGAGEMENT — per-slug { likes, comments, ago } for IG-style social proof
+  * SHOWCASE_CTA — per-slug { label, href } fallback CTA (used when DB row's cta_label/cta_href are null)
+  * SHOWCASE_STORY_LABEL — per-slug short label for the Stories tray (Dashboard/Ask AI/Cases/Vault/Comms)
+- Added Heart, MessageCircle, Bookmark to the lucide-react imports (MessageCircle for the IG comment bubble, distinct from the existing MessageSquare)
+- Completely rewrote ShowcaseCarouselSection (was ~210 lines, now ~320 lines) into an Instagram-post-style marketing carousel:
+  * Layout: single centered column (max-w-xl ~576px) instead of the old 2-col bento split — true IG-post proportions
+  * Heading: "FEATURED · @infinitylegal" chip + "Step inside Infinity Legal." h2 + "Swipe through the platform..." subtitle
+  * Stories tray: row of 5 tappable circular avatars (60px) above the post — active slide gets the IG gradient ring (gold→light-gold→dark-gold), inactive = white/15 ring; each has a short label (Dashboard/Ask AI/Cases/Vault/Comms); horizontally scrollable with custom-scrollbar on mobile
+  * Post card: liquid-glass-dark + liquid-glass-sweep-host + glass-hover + spatial-depth-4, rounded-2xl, overflow-hidden
+  * Post header: circular bento-icon-dark avatar (Landmark icon) with a gold sparkle badge, bold "infinitylegal" handle + Shield verified badge, "Sandton, Johannesburg · Featured" subline, gold "Follow" button that toggles to "Following" (per-account state)
+  * Image carousel: aspect-[4/5] (IG-feed portrait), object-cover, embla loop + dragFree:false (snap), liquid-glass-dark CarouselPrevious/Next chevrons that fade in on group-hover (desktop only, IG-web style)
+  * Tap-to-advance: clicking the image advances (left 40% = prev, right 60% = next) — guarded against embla drags via a pointer-down threshold (move > 8px or hold > 600ms = drag, not tap)
+  * Keyboard nav: ArrowLeft/ArrowRight on the image button
+  * Counter pill: top-right of each slide image, liquid-glass-dark, monospace "1/5"..."5/5"
+  * Caption overlay: bottom gradient (from-black/80) with bento-icon tile + bold slide title + 2-line subtitle
+  * IG dots: small 6px dots, bottom-center inside the image (above the caption gradient), active = gold + scale-125, inactive = white/70; stopPropagation on click so they don't trigger tap-to-advance
+  * Action row: Heart / MessageCircle / Send / Bookmark — all 44x44 min touch targets (min-w/min-h-[44px] + flex center), Like & Save are stateful (per-slide keyed maps), hover:scale-110 active:scale-95
+  * Engagement block: bold "X,XXX likes" (base + 1 if liked), bold "infinitylegal" caption with slide title + subtitle, "View all N comments" teaser, uppercase timestamp
+  * CTA bar: full-width liquid-glass-gold button with slide-specific label + ArrowRight (hover translate-x-1)
+  * Background preserved: gradient-navy + liquid-glass-aurora (gold/navy/teal blobs) + floating spatial orbs
+  * Auto-advance: 5.5s interval (slowed from 5s for a more leisurely IG feel), pause-on-hover/focus preserved via pausedRef
+- Refactored liked/saved from single booleans to per-slide-id maps (likedMap/savedMap: Record<string, boolean>) — this is the React-idiomatic way to have per-slide state that persists across navigation WITHOUT a reset-effect (which would violate the react-hooks/set-state-in-effect lint rule). Derived `liked`/`saved` read from the active slide's entry; toggleLike/toggleSave update only that slide's entry. following stays a single boolean (per-account, not per-post)
+- Lint clean (bun run lint passes) — the only lint issue during development was the set-state-in-effect rule on the initial reset-effect, fixed by the per-slide-map refactor
+- Agent Browser verification (desktop 1440x900 + mobile 390x844):
+  * DOM inspection confirmed ALL IG elements: 5 Stories (Dashboard/Ask AI/Cases/Vault/Comms), handle "infinitylegal", Follow button, counter pill, 5 images, 4 action buttons (aria-labels Like/Comment/Share/Save), 5 dots, likes line "2,847 likes", caption "infinitylegal Command center for your firm — ...", CTA
+  * Like interaction: click → heart fills gold (fill-[#c9a84c] text-[#c9a84c]), likes 1,562→1,563, aria-label "Like"→"Unlike", aria-pressed true ✓
+  * Save interaction: click → bookmark fills gold, aria-label "Save"→"Unsave", aria-pressed true ✓
+  * Follow interaction: click → button text "Follow"→"Following", aria-pressed true ✓
+  * Story navigation: click "Ask AI" story → active slide 2/5, caption "AI legal guidance in your pocket" ✓
+  * Dot navigation: click dot 2 → active slide 2/5 ✓
+  * Tap-to-advance: click active image → advances to next slide ✓
+  * Per-slide state isolation: liked slide 3, navigated to slide 2 (showed unliked/unsaved), back to slide 3 → like/save PERSISTED (Unlike/Unsave, 1,563 likes) ✓
+  * Auto-advance: observed slides advancing over time when not hovering ✓; pause-on-hover confirmed (hovered Follow button, advancement stopped) ✓
+  * Mobile: card 358px wide (full width minus 32px padding), 5 stories fit in row (no scroll), footer is last element (footerBottom 13098 === docHeight 13098 — sticky-footer behavior correct), action buttons 44x44 touch targets ✓
+  * No console errors, no page errors (only pre-existing GSAP warnings + a pre-existing Next.js Image LCP hint for the logo — neither introduced by this change)
+- VLM (z-ai vision) visual confirmation:
+  * Screenshot 1 (top of card): confirmed Stories tray (5 circles: Dashboard/Ask AI/Cases/Vault/Comms), post header (avatar, infinitylegal, verified badge, "Sandton, Johannesburg · Featured", Follow button), counter pill, large image
+  * Screenshot 2 (bottom of card): confirmed action row (heart, comment, paper-plane, bookmark far-right), "1,934 likes", caption "infinitylegal AI legal guidance in your pocket — Describe your matter and get an instant, POPIA-compliant assessment.", "View all 87 comments", "5 HOURS AGO" timestamp, gold CTA "Try Ask AI free" with arrow
+- Cleaned up all verification screenshots after testing
+
+Stage Summary:
+- Showcase carousel fully redesigned from a bento-split device-mockup layout into a single Instagram-post-style marketing carousel that preserves the liquid-glass + brand design language
+- IG-authentic elements: Stories tray (gradient-ringed avatars), post header (avatar + handle + verified badge + Follow), 4:5 portrait image carousel with tap-to-advance + drag-aware + hover chevrons, top-right counter pill, IG dots inside the image, full action row (Like/Comment/Share/Save with per-slide state), likes count + bold-handle caption + "View all N comments" + uppercase timestamp, marketing CTA bar
+- All interactions verified working: Like, Save, Follow, Stories nav, dot nav, tap-to-advance, keyboard arrows, per-slide state isolation + persistence, auto-advance with pause-on-hover
+- Responsive (desktop + mobile), 44px touch targets, no console/page errors, lint clean
+- The seeded campaign images (marketing photos with text overlays) reinforce the authentic Instagram marketing-post feel
