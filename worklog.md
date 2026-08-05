@@ -3328,3 +3328,22 @@ Stage Summary:
 - The carousel matches the live site exactly: 3 crossfading full-bleed slides (attorney/technology/clients), Ken Burns zoom, dual gradient overlays, badge + title-highlight + subtitle + CTA per slide, top progress bar, counter "01 / 03" + pill dots + prev/next chevron arrows, 6s auto-advance with pause-on-hover/focus, keyboard nav
 - All 3 carousel images downloaded from the live site into public/images/carousel/
 - Lint clean, no console errors, responsive (desktop + mobile), sticky footer verified
+
+---
+Task ID: fix-carousel-loading
+Agent: main (Z.ai Code)
+Task: Fix the "loading forever" issue in the Infinity Legal hero carousel (ShowcaseCarouselSection).
+
+Work Log:
+- Inspected /home/z/my-project/dev.log — server healthy, /api/showcase-slides returns 200 with correct slide data; no runtime errors.
+- Drove the page with agent-browser. DOM eval revealed the root cause: only slide 0's <Image> had `priority`; slides 1 & 2 used Next.js default lazy-loading and NEVER loaded (complete=false, naturalWidth=0). When the carousel auto-advanced to those slides, the active slide showed no photo — just the dark gradient overlay → looked like a stuck "loading" state.
+- VLM analysis of the pre-fix screenshot confirmed: "completely blank or empty ... looks like a loading state where content hasn't rendered yet".
+- Fix (src/components/LandingPage.tsx, ShowcaseCarouselSection slide image): set `priority={i < 3}` and `loading="eager"` on all carousel <Image> elements, and added a `bg-[#0c1e3c]` fallback on the image wrapper so any pre-paint frame matches the navy theme instead of flashing white.
+- Re-verified with agent-browser: all 3 images now report complete=true, naturalWidth=896. Active slide opacity=1.
+- VLM re-verification of the post-fix screenshot: "fully loaded and professional ... high-quality photograph of a laptop displaying a data dashboard". No more blank/loading state.
+- `bun run lint` passes clean.
+
+Stage Summary:
+- Root cause: non-priority Next.js <Image fill> slides were lazy-loaded and never fired their load for stacked opacity:0 siblings → active slide rendered photo-less (dark "loading" box).
+- Fix: eager-load all 3 hero carousel images (priority + loading="eager") + navy fallback bg.
+- Carousel now displays its background photography on every slide; auto-advance crossfade works with imagery present. No schema/data changes needed.

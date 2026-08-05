@@ -603,9 +603,10 @@ function ShowcaseCarouselSection() {
                 zIndex: isActive ? 2 : 1,
               }}
             >
-              {/* Ken Burns image */}
+              {/* Ken Burns image — eager-loaded so every slide's photo is ready
+                  before it crossfades in (avoids the "stuck loading" dark box). */}
               <div
-                className="absolute inset-0"
+                className="absolute inset-0 bg-[#0c1e3c]"
                 style={{
                   transform: isActive ? 'scale(1.05)' : 'scale(1)',
                   transition: `transform ${SHOWCASE_AUTOPLAY_MS}ms linear`,
@@ -617,7 +618,8 @@ function ShowcaseCarouselSection() {
                   fill
                   sizes="100vw"
                   className="object-cover"
-                  priority={i === 0}
+                  priority={i < 3}
+                  loading="eager"
                 />
               </div>
               {/* Left-to-right dark gradient overlay */}
