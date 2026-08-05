@@ -5,8 +5,8 @@
 
 import { NextRequest } from 'next/server';
 import { Prisma } from '@prisma/client';
-import { apiResponse, apiError, requireAuth } from '@/lib/middleware';
-import { sanitizeString } from '@/lib/security';
+import { apiResponse, apiError, requireAuth, checkRateLimit } from '@/lib/middleware';
+import { apiRateLimiter, sanitizeString } from '@/lib/security';
 import { db } from '@/lib/db';
 
 const VALID_CATEGORIES = [
@@ -21,6 +21,9 @@ const VALID_CATEGORIES = [
 
 export async function GET(request: NextRequest) {
   try {
+    const rl = await checkRateLimit(request, apiRateLimiter, 'articles');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const url = new URL(request.url);
     const category = url.searchParams.get('category');
     const slug = url.searchParams.get('slug');
@@ -65,6 +68,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const rl = await checkRateLimit(request, apiRateLimiter, 'articles');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const authResult = await requireAuth(request);
     if (!authResult.authenticated) {
       return authResult.error!;

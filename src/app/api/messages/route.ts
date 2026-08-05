@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { requireAuth } from '@/lib/middleware';
+import { apiRateLimiter } from '@/lib/security';
+import { requireAuth, apiError, checkRateLimit } from '@/lib/middleware';
 
 // GET /api/messages — Get messages for the current user
 export async function GET(req: NextRequest) {
   try {
+    const rl = await checkRateLimit(req, apiRateLimiter, 'messages');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const auth = await requireAuth(req);
     if (!auth.authenticated) return NextResponse.json({ success: false, error: { message: 'Unauthorized' } }, { status: 401 });
 
@@ -64,7 +68,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error('Messages GET error:', error);
     return NextResponse.json(
-      { success: false, error: { message: error.message || 'Failed to fetch messages' } },
+      { success: false, error: { message: 'Failed to fetch messages', code: 'MESSAGES_FETCH_FAILED' } },
       { status: 500 }
     );
   }
@@ -73,6 +77,9 @@ export async function GET(req: NextRequest) {
 // POST /api/messages — Send a new message
 export async function POST(req: NextRequest) {
   try {
+    const rl = await checkRateLimit(req, apiRateLimiter, 'messages');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const auth = await requireAuth(req);
     if (!auth.authenticated) return NextResponse.json({ success: false, error: { message: 'Unauthorized' } }, { status: 401 });
 
@@ -128,7 +135,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error('Messages POST error:', error);
     return NextResponse.json(
-      { success: false, error: { message: error.message || 'Failed to send message' } },
+      { success: false, error: { message: 'Failed to send message', code: 'MESSAGE_SEND_FAILED' } },
       { status: 500 }
     );
   }
@@ -137,6 +144,9 @@ export async function POST(req: NextRequest) {
 // PUT /api/messages — Mark a message as read
 export async function PUT(req: NextRequest) {
   try {
+    const rl = await checkRateLimit(req, apiRateLimiter, 'messages');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const auth = await requireAuth(req);
     if (!auth.authenticated) return NextResponse.json({ success: false, error: { message: 'Unauthorized' } }, { status: 401 });
 
@@ -179,7 +189,7 @@ export async function PUT(req: NextRequest) {
   } catch (error: any) {
     console.error('Messages PUT error:', error);
     return NextResponse.json(
-      { success: false, error: { message: error.message || 'Failed to update message' } },
+      { success: false, error: { message: 'Failed to update message', code: 'MESSAGE_UPDATE_FAILED' } },
       { status: 500 }
     );
   }
@@ -188,6 +198,9 @@ export async function PUT(req: NextRequest) {
 // PATCH /api/messages — Mark all messages as read for the current user
 export async function PATCH(req: NextRequest) {
   try {
+    const rl = await checkRateLimit(req, apiRateLimiter, 'messages');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const auth = await requireAuth(req);
     if (!auth.authenticated) return NextResponse.json({ success: false, error: { message: 'Unauthorized' } }, { status: 401 });
 
@@ -203,7 +216,7 @@ export async function PATCH(req: NextRequest) {
   } catch (error: any) {
     console.error('Messages PATCH error:', error);
     return NextResponse.json(
-      { success: false, error: { message: error.message || 'Failed to mark messages as read' } },
+      { success: false, error: { message: 'Failed to mark messages as read', code: 'MESSAGES_MARK_READ_FAILED' } },
       { status: 500 }
     );
   }

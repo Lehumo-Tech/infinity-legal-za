@@ -19,7 +19,7 @@
  */
 
 import { Redis } from '@upstash/redis';
-import { Ratelimit } from '@upstash/ratelimit';
+import { Ratelimit, type Duration } from '@upstash/ratelimit';
 
 // ============================================
 // CONFIG
@@ -101,35 +101,61 @@ export async function cacheDel(key: string): Promise<void> {
 // RATE LIMITER (distributed, falls back to in-memory)
 // ============================================
 
-let apiRatelimit: Ratelimit | null = null;
+/**
+ * Per-config Ratelimit cache. Each unique (limit, window) combination gets its
+ * own @upstash/ratelimit instance so different routes can have different
+ * limits (e.g., 60/min for the API, 5/5min for auth, 3/hour for signup).
+ */
+const ratelimitInstances = new Map<string, Ratelimit>();
 
-export function getApiRatelimiter(): Ratelimit | null {
-  if (!isUpstashEnabled) return null;
-  if (!apiRatelimit) {
-    apiRatelimit = new Ratelimit({
+/**
+ * Get (or lazily create) a Ratelimit instance for the given (limit, window) config.
+ * Must only be called when Upstash is enabled.
+ */
+function getRatelimitForConfig(limit: number, window: Duration): Ratelimit {
+  const cacheKey = `${limit}:${window}`;
+  let limiter = ratelimitInstances.get(cacheKey);
+  if (!limiter) {
+    limiter = new Ratelimit({
       redis: getRedis()!,
-      limiter: Ratelimit.slidingWindow(60, '1 m'), // 60 req/min default
-      prefix: 'il:api',
+      limiter: Ratelimit.slidingWindow(limit, window),
+      prefix: `il:rl:${cacheKey}`, // namespace per-config so buckets don't collide
       analytics: true,
     });
+    ratelimitInstances.set(cacheKey, limiter);
   }
-  return apiRatelimit;
+  return limiter;
+}
+
+/**
+ * Backwards-compatible singleton accessor — returns the default 60/min limiter.
+ * Kept for any external callers; new code should use checkUpstashRateLimit() with
+ * explicit limit + window args.
+ */
+export function getApiRatelimiter(): Ratelimit | null {
+  if (!isUpstashEnabled) return null;
+  return getRatelimitForConfig(60, '1 m');
 }
 
 /**
  * Check rate limit. Returns { success, limit, remaining, reset }.
- * When Upstash is disabled, always succeeds (in-memory limiter handles it elsewhere).
+ * - When Upstash is disabled → always succeeds (in-memory limiter handles it elsewhere).
+ * - When Upstash is enabled → uses a Ratelimit instance cached per (limit, window)
+ *   so each route gets its configured limit, not the default 60/min.
+ * - On Upstash errors → FAILS OPEN (returns success) and logs — never block a
+ *   legitimate request because the rate-limiter is down. The in-memory limiter
+ *   in rate-limit.ts is the secondary fallback for this case.
  */
 export async function checkUpstashRateLimit(
   identifier: string,
   limit = 60,
-  window = '1 m'
+  window: Duration = '1 m',
 ): Promise<{ success: boolean; limit: number; remaining: number; reset: number }> {
-  const limiter = getApiRatelimiter();
-  if (!limiter) {
+  if (!isUpstashEnabled) {
     return { success: true, limit, remaining: limit, reset: Date.now() + 60_000 };
   }
   try {
+    const limiter = getRatelimitForConfig(limit, window);
     const { success, limit: lim, remaining, reset } = await limiter.limit(identifier);
     return { success, limit: lim, remaining, reset };
   } catch (e) {

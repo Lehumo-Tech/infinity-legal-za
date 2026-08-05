@@ -7,13 +7,17 @@
 import { NextRequest } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
-import { apiResponse, apiError, requireAuth } from '@/lib/middleware';
+import { apiRateLimiter } from '@/lib/security';
+import { apiResponse, apiError, requireAuth, checkRateLimit } from '@/lib/middleware';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
   try {
+    const rl = await checkRateLimit(request, apiRateLimiter, 'articles');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const { slug } = await params;
 
     const article = await db.legalArticle.findFirst({
@@ -36,6 +40,9 @@ export async function PATCH(
   { params }: { params: Promise<{ slug: string }> }
 ) {
   try {
+    const rl = await checkRateLimit(request, apiRateLimiter, 'articles');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const authResult = await requireAuth(request);
     if (!authResult.authenticated) {
       return authResult.error!;
@@ -93,6 +100,9 @@ export async function DELETE(
   { params }: { params: Promise<{ slug: string }> }
 ) {
   try {
+    const rl = await checkRateLimit(request, apiRateLimiter, 'articles');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const authResult = await requireAuth(request);
     if (!authResult.authenticated) {
       return authResult.error!;

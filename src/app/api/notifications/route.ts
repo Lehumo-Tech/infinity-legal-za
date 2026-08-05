@@ -5,12 +5,16 @@
 
 import { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
-import { apiResponse, apiError, requireAuth, getPaginationParams, createPaginationResult } from '@/lib/middleware';
+import { apiRateLimiter } from '@/lib/security';
+import { apiResponse, apiError, requireAuth, checkRateLimit, getPaginationParams, createPaginationResult } from '@/lib/middleware';
 import { createAuditLog } from '@/lib/audit';
 
 // GET - List notifications for current user
 export async function GET(request: NextRequest) {
   try {
+    const rl = await checkRateLimit(request, apiRateLimiter, 'notifications');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const auth = await requireAuth(request);
     if (!auth.authenticated) return auth.error!;
 
@@ -60,6 +64,9 @@ export async function GET(request: NextRequest) {
 // PATCH - Mark all notifications as read for current user
 export async function PATCH(request: NextRequest) {
   try {
+    const rl = await checkRateLimit(request, apiRateLimiter, 'notifications');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const auth = await requireAuth(request);
     if (!auth.authenticated) return auth.error!;
 
@@ -87,6 +94,9 @@ export async function PATCH(request: NextRequest) {
 // PUT - Mark notification as read
 export async function PUT(request: NextRequest) {
   try {
+    const rl = await checkRateLimit(request, apiRateLimiter, 'notifications');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const auth = await requireAuth(request);
     if (!auth.authenticated) return auth.error!;
 

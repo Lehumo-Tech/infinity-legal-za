@@ -10,6 +10,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { hasPermission, type RoleKey, type PermissionKey } from '@/lib/auth';
 import { apiRateLimiter, sanitizeObject } from '@/lib/security';
 import { validateLocalToken } from '@/lib/local-auth';
+import { enforceRateLimit, getConfigForLimiter, type LimiterConfig } from '@/lib/rate-limit';
+import type { RateLimiter } from '@/lib/security';
 
 // ============================================
 // API RESPONSE HELPERS
@@ -22,10 +24,15 @@ export function apiResponse(data: unknown, status: number = 200, headers?: Recor
   );
 }
 
-export function apiError(message: string, status: number = 400, code?: string) {
+export function apiError(
+  message: string,
+  status: number = 400,
+  code?: string,
+  headers?: Record<string, string>,
+) {
   return NextResponse.json(
     { success: false, error: { message, code: code || `HTTP_${status}` } },
-    { status }
+    { status, headers: { 'Content-Type': 'application/json', ...headers } },
   );
 }
 
@@ -129,21 +136,58 @@ export function requireRoles(role: string, allowedRoles: RoleKey[]) {
 // ============================================
 // MIDDLEWARE: RATE LIMITING
 // ============================================
+//
+// Delegates to `enforceRateLimit()` (src/lib/rate-limit.ts), which uses the
+// Upstash distributed limiter when UPSTASH_REDIS_REST_URL + TOKEN are set, and
+// falls back to the in-memory RateLimiter class in dev (or on Upstash errors).
+//
+// Key construction (handled in enforceRateLimit):
+//   - Authenticated (valid JWT in cookie or Authorization header): `ip:user_id`
+//   - Unauthenticated: `ip:endpoint`
+//   - Optional `keySuffix` (e.g., 'cases', 'documents:upload') appended for
+//     per-route/per-handler disambiguation.
+//
+// This signature stays backward-compatible: existing callers pass
+// `(request, limiter)` and check `rateResult.allowed`; new callers can pass a
+// `keySuffix` and use `rateResult.headers` on the 429 response.
 
-export async function checkRateLimit(request: NextRequest, limiter = apiRateLimiter) {
-  const ip = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || 'unknown';
-  const endpoint = new URL(request.url).pathname;
-  const key = `${ip}:${endpoint}`;
+export interface CheckRateLimitResult {
+  allowed: boolean;
+  error: ReturnType<typeof apiError> | null;
+  headers: Record<string, string>;
+}
 
-  const result = await limiter.check(key);
+export async function checkRateLimit(
+  request: NextRequest,
+  limiter: RateLimiter = apiRateLimiter,
+  keySuffix?: string,
+): Promise<CheckRateLimitResult> {
+  // Look up the limiter's (max, windowMs) config from the registry populated
+  // in src/lib/rate-limit.ts. The registry maps each pre-configured RateLimiter
+  // instance to its config without modifying the RateLimiter class itself.
+  let config: LimiterConfig | undefined = getConfigForLimiter(limiter);
+  if (!config) {
+    // Unknown limiter instance (e.g., a custom one a route constructed itself).
+    // Fall back to the apiRateLimiter defaults so we never skip the limit.
+    config = { max: 60, windowMs: 60_000 };
+  }
+
+  const result = await enforceRateLimit(request, config, keySuffix);
+
   if (!result.allowed) {
+    const resetMs = parseInt(result.headers['X-RateLimit-Reset'], 10) * 1000;
     return {
       allowed: false,
-      error: apiError('Rate limit exceeded', 429, 'RATE_LIMITED'),
+      error: apiError('Rate limit exceeded', 429, 'RATE_LIMITED', {
+        'X-RateLimit-Limit': result.headers['X-RateLimit-Limit'],
+        'X-RateLimit-Remaining': result.headers['X-RateLimit-Remaining'],
+        'X-RateLimit-Reset': result.headers['X-RateLimit-Reset'],
+        'Retry-After': Math.max(1, Math.ceil((resetMs - Date.now()) / 1000)).toString(),
+      }),
       headers: {
-        'X-RateLimit-Remaining': '0',
-        'X-RateLimit-Reset': result.resetAt.toString(),
-        'Retry-After': Math.ceil((result.resetAt - Date.now()) / 1000).toString(),
+        'X-RateLimit-Remaining': result.headers['X-RateLimit-Remaining'],
+        'X-RateLimit-Reset': result.headers['X-RateLimit-Reset'],
+        'Retry-After': Math.max(1, Math.ceil((resetMs - Date.now()) / 1000)).toString(),
       },
     };
   }
@@ -152,8 +196,8 @@ export async function checkRateLimit(request: NextRequest, limiter = apiRateLimi
     allowed: true,
     error: null,
     headers: {
-      'X-RateLimit-Remaining': result.remaining.toString(),
-      'X-RateLimit-Reset': result.resetAt.toString(),
+      'X-RateLimit-Remaining': result.headers['X-RateLimit-Remaining'],
+      'X-RateLimit-Reset': result.headers['X-RateLimit-Reset'],
     },
   };
 }

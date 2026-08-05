@@ -16,6 +16,7 @@
 import { PrismaClient } from '@prisma/client';
 import { statSync } from 'fs';
 import { join } from 'path';
+import { createPIIExtension } from '@/lib/pii';
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -36,28 +37,22 @@ const cachedIsStale =
   !globalForPrisma.prisma ||
   globalForPrisma.prismaSchemaMtime !== currentSchemaMtime;
 
-export const db = cachedIsStale
+// Base Prisma client (before PII extension)
+const baseClient = cachedIsStale
   ? new PrismaClient({
       log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
     })
   : globalForPrisma.prisma!;
 
+// Apply transparent PII encryption (User.id_number, User.phone,
+// User.emergency_contact, User.next_of_kin, Client.id_number, Message.content).
+// See src/lib/pii.ts for the field list and threat model.
+export const db = baseClient.$extends(createPIIExtension());
+
 if (process.env.NODE_ENV !== 'production') {
-  globalForPrisma.prisma = db;
+  globalForPrisma.prisma = baseClient;
   globalForPrisma.prismaSchemaMtime = currentSchemaMtime;
 }
-
-// TEMP DEBUG — remove after diagnosing stale-client issue
-console.log('[db.ts] evaluated', {
-  cachedIsStale,
-  currentSchemaMtime,
-  cachedMtime: globalForPrisma.prismaSchemaMtime,
-  hasShowcaseSlide: 'showcaseSlide' in db,
-  hasLegalArticle: 'legalArticle' in db,
-  dbKeys: Object.keys(Object.getPrototypeOf(db))
-    .filter((k) => !k.startsWith('_'))
-    .slice(-10),
-});
 
 /**
  * Check if the database is properly configured

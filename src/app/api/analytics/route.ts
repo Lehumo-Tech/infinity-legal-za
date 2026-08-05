@@ -8,10 +8,14 @@
 import { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
 import { hasPermission, PERMISSIONS, type RoleKey } from '@/lib/auth';
-import { apiResponse, apiError, requireAuth } from '@/lib/middleware';
+import { apiRateLimiter } from '@/lib/security';
+import { apiResponse, apiError, requireAuth, checkRateLimit } from '@/lib/middleware';
 
 export async function GET(request: NextRequest) {
   try {
+    const rl = await checkRateLimit(request, apiRateLimiter, 'analytics');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const auth = await requireAuth(request);
     if (!auth.authenticated) return auth.error!;
 

@@ -5,8 +5,8 @@
 import { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
 import { hasPermission, PERMISSIONS, type RoleKey } from '@/lib/auth';
-import { sanitizeString } from '@/lib/security';
-import { apiResponse, apiError, requireAuth, getPaginationParams, createPaginationResult } from '@/lib/middleware';
+import { apiRateLimiter, sanitizeString } from '@/lib/security';
+import { apiResponse, apiError, requireAuth, checkRateLimit, getPaginationParams, createPaginationResult } from '@/lib/middleware';
 import { createAuditLog } from '@/lib/audit';
 
 // Valid enum values per schema
@@ -16,6 +16,9 @@ const VALID_PRIORITIES = ['low', 'medium', 'high', 'urgent'];
 // GET - List tasks with pagination and filters
 export async function GET(request: NextRequest) {
   try {
+    const rl = await checkRateLimit(request, apiRateLimiter, 'tasks');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const auth = await requireAuth(request);
     if (!auth.authenticated) return auth.error!;
 
@@ -84,6 +87,9 @@ export async function GET(request: NextRequest) {
 // POST - Create a new task
 export async function POST(request: NextRequest) {
   try {
+    const rl = await checkRateLimit(request, apiRateLimiter, 'tasks');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const auth = await requireAuth(request);
     if (!auth.authenticated) return auth.error!;
 

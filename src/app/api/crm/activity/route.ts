@@ -5,10 +5,14 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { requireAuth, apiError, getPaginationParams, createPaginationResult } from '@/lib/middleware';
+import { apiRateLimiter } from '@/lib/security';
+import { requireAuth, apiError, checkRateLimit, getPaginationParams, createPaginationResult } from '@/lib/middleware';
 
 export async function GET(request: NextRequest) {
   try {
+    const rl = await checkRateLimit(request, apiRateLimiter, 'crm:activity');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const auth = await requireAuth(request);
     if (!auth.authenticated) return auth.error!;
 

@@ -8,11 +8,15 @@
 
 import { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
-import { requireAuth, apiResponse, apiError } from '@/lib/middleware';
+import { apiRateLimiter } from '@/lib/security';
+import { requireAuth, apiResponse, apiError, checkRateLimit } from '@/lib/middleware';
 import { createAuditLog } from '@/lib/audit';
 
 export async function GET(request: NextRequest) {
   try {
+    const rl = await checkRateLimit(request, apiRateLimiter, 'crm:users');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const auth = await requireAuth(request);
     if (!auth.authenticated) return auth.error!;
 
@@ -93,6 +97,9 @@ export async function GET(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
+    const rl = await checkRateLimit(request, apiRateLimiter, 'crm:users');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const auth = await requireAuth(request);
     if (!auth.authenticated) return auth.error!;
 
@@ -150,6 +157,9 @@ export async function PATCH(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
+    const rl = await checkRateLimit(request, apiRateLimiter, 'crm:users');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const auth = await requireAuth(request);
     if (!auth.authenticated) return auth.error!;
 

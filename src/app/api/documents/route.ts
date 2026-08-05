@@ -6,7 +6,8 @@
 import { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
 import { hasPermission, PERMISSIONS, type RoleKey } from '@/lib/auth';
-import { apiResponse, apiError, requireAuth, getPaginationParams, createPaginationResult } from '@/lib/middleware';
+import { apiRateLimiter, uploadRateLimiter } from '@/lib/security';
+import { apiResponse, apiError, requireAuth, checkRateLimit, getPaginationParams, createPaginationResult } from '@/lib/middleware';
 
 // Valid enum values per schema
 const VALID_DOCUMENT_TYPES = ['id_document', 'contract', 'court_filing', 'correspondence', 'evidence', 'financial', 'medical', 'police_report', 'affidavit', 'other'];
@@ -15,6 +16,9 @@ const VALID_STATUSES = ['uploading', 'uploaded', 'reviewing', 'approved', 'rejec
 // GET - List documents with pagination and filters
 export async function GET(request: NextRequest) {
   try {
+    const rl = await checkRateLimit(request, apiRateLimiter, 'documents');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const auth = await requireAuth(request);
     if (!auth.authenticated) return auth.error!;
 
@@ -87,6 +91,9 @@ export async function GET(request: NextRequest) {
 // POST - Create a new document
 export async function POST(request: NextRequest) {
   try {
+    const rl = await checkRateLimit(request, uploadRateLimiter, 'documents:upload');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const auth = await requireAuth(request);
     if (!auth.authenticated) return auth.error!;
 

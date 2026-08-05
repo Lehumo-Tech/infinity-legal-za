@@ -6,7 +6,8 @@
 import { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
 import { hasPermission, PERMISSIONS, type RoleKey } from '@/lib/auth';
-import { apiResponse, apiError, requireAuth, getPaginationParams, createPaginationResult } from '@/lib/middleware';
+import { apiRateLimiter } from '@/lib/security';
+import { apiResponse, apiError, requireAuth, checkRateLimit, getPaginationParams, createPaginationResult } from '@/lib/middleware';
 
 // Roles included in staff listing
 const STAFF_ROLES = ['attorney', 'paralegal', 'admin', 'managing_director', 'systems_admin'];
@@ -14,6 +15,9 @@ const STAFF_ROLES = ['attorney', 'paralegal', 'admin', 'managing_director', 'sys
 // GET - List staff members
 export async function GET(request: NextRequest) {
   try {
+    const rl = await checkRateLimit(request, apiRateLimiter, 'staff');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const auth = await requireAuth(request);
     if (!auth.authenticated) return auth.error!;
 

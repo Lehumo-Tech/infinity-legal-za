@@ -1,0 +1,51 @@
+# Dependabot configuration — automated dependency update PRs
+# Docs: https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
+version: 2
+
+updates:
+  # npm (application deps) — weekly on Monday
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Africa/Johannesburg"
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: "deps(npm)"
+      include: "scope"
+    # Group minor + patch updates together; keep major updates separate
+    groups:
+      # Patch + minor updates are grouped per ecosystem to reduce PR noise
+      npm-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    # Major version bumps are opened as individual PRs (no group config) so
+    # each breaking change gets its own review + CI run.
+    versioning-strategy: "increase"
+    labels:
+      - "dependencies"
+      - "npm"
+
+  # github-actions — weekly on Monday
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Africa/Johannesburg"
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: "deps(actions)"
+      include: "scope"
+    groups:
+      actions-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    labels:
+      - "dependencies"
+      - "github-actions"

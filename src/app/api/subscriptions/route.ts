@@ -6,7 +6,8 @@
 
 import { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
-import { requireAuth, apiResponse, apiError } from '@/lib/middleware';
+import { apiRateLimiter } from '@/lib/security';
+import { requireAuth, apiResponse, apiError, checkRateLimit } from '@/lib/middleware';
 import { createAuditLog } from '@/lib/audit';
 
 // ============================================
@@ -15,6 +16,9 @@ import { createAuditLog } from '@/lib/audit';
 
 export async function GET(request: NextRequest) {
   try {
+    const rl = await checkRateLimit(request, apiRateLimiter, 'subscriptions');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const authResult = await requireAuth(request);
     if (!authResult.authenticated) return authResult.error!;
     const user = authResult.user;
@@ -108,6 +112,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const rl = await checkRateLimit(request, apiRateLimiter, 'subscriptions');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const authResult = await requireAuth(request);
     if (!authResult.authenticated) return authResult.error!;
     const user = authResult.user;

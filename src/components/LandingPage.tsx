@@ -322,9 +322,9 @@ export function LandingPage({ onLoginClick, onSignUp, isAuthenticated, onBackToD
 // HERO SECTION (spatial scene)
 // ============================================
 function HeroSection() {
-  const orbRef1 = useParallax(0.08);
-  const orbRef2 = useParallax(0.12);
-  const panelRef = useParallax(0.05);
+  const orbRef1 = useParallax<HTMLDivElement>(0.08);
+  const orbRef2 = useParallax<HTMLDivElement>(0.12);
+  const panelRef = useParallax<HTMLDivElement>(0.05);
   // Magnetic pointer-attraction on the primary CTA
   const ctaRef = useMagneticButton(0.25) as React.RefObject<HTMLAnchorElement>;
 
@@ -512,7 +512,7 @@ const SHOWCASE_FALLBACK: ShowcaseSlide[] = [
 ];
 
 // Per-slide badge icon (maps badge_icon string -> lucide component)
-const SHOWCASE_BADGE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+const SHOWCASE_BADGE_ICONS: Record<string, React.ComponentType<{ className?: string; style?: React.CSSProperties }>> = {
   shield: Shield,
   sparkles: Sparkles,
   zap: Zap,
@@ -1395,7 +1395,7 @@ function FooterSection() {
 // ============================================
 // INTAKE FORM (live /api/ai/intake — preserved API logic)
 // ============================================
-export function IntakeForm({ onSignUp }: { onSignUp: (email?: string, name?: string) => void }) {
+export function IntakeForm({ onSignUp }: { onSignUp?: (email?: string, name?: string) => void }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -1446,7 +1446,7 @@ export function IntakeForm({ onSignUp }: { onSignUp: (email?: string, name?: str
         </div>
         <div className="mt-5 flex gap-3">
           <Button onClick={() => setResult(null)} variant="outline" className="flex-1 rounded-xl h-11 text-sm">New Intake</Button>
-          <Button onClick={() => onSignUp(email, name)} className="flex-1 bg-[#c9a84c] text-[#0c1e3c] hover:bg-[#d4b85c] rounded-xl h-11 text-sm font-semibold">Sign Up to Continue</Button>
+          <Button onClick={() => onSignUp?.(email, name)} className="flex-1 bg-[#c9a84c] text-[#0c1e3c] hover:bg-[#d4b85c] rounded-xl h-11 text-sm font-semibold">Sign Up to Continue</Button>
         </div>
       </div>
     );

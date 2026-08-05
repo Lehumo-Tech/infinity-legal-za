@@ -37,14 +37,10 @@ export async function GET() {
     return NextResponse.json({ success: true, data: slides });
   } catch (error: any) {
     console.error('Showcase slides list error:', error);
-    const detail =
-      error && typeof error === 'object' && 'message' in error
-        ? String(error.message)
-        : String(error);
     return NextResponse.json(
       {
         success: false,
-        error: { message: 'Failed to load showcase slides.', detail },
+        error: { message: 'Failed to load showcase slides.', code: 'SHOWCASE_FETCH_FAILED' },
       },
       { status: 500 }
     );

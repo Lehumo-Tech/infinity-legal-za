@@ -130,6 +130,6 @@ export async function POST(request: NextRequest) {
     });
   } catch (error: any) {
     console.error('Seed pricing error:', error);
-    return apiError(`Failed to seed pricing plans: ${error?.message || 'Unknown error'}`, 500, 'SEED_ERROR');
+    return apiError('Failed to seed pricing plans', 500, 'SEED_ERROR');
   }
 }

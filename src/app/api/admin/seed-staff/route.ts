@@ -137,12 +137,15 @@ export async function POST(request: NextRequest) {
           status: 'created',
         });
       } catch (createErr: any) {
+        // Log full error server-side; return only a generic code to the client
+        // (avoids leaking Prisma errors / internal state).
+        console.error(`Staff seed failed for ${staff.email}:`, createErr);
         results.push({
           email: staff.email,
           full_name: staff.full_name,
           role: staff.role,
           status: 'error',
-          error: createErr?.message || 'Unknown error',
+          error: 'CREATE_FAILED',
         });
       }
     }

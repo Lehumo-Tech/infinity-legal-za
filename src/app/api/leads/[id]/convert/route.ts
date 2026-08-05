@@ -19,7 +19,8 @@
 import { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
 import { hasPermission, PERMISSIONS, type RoleKey } from '@/lib/auth';
-import { apiResponse, apiError, requireAuth, validateCSRF } from '@/lib/middleware';
+import { apiRateLimiter } from '@/lib/security';
+import { apiResponse, apiError, requireAuth, checkRateLimit, validateCSRF } from '@/lib/middleware';
 import { createAuditLog } from '@/lib/audit';
 import { hashPassword } from '@/lib/local-auth';
 import { sendEmail } from '@/lib/email-service';
@@ -69,6 +70,9 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const rl = await checkRateLimit(request, apiRateLimiter, 'leads:convert');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const auth = await requireAuth(request);
     if (!auth.authenticated) return auth.error!;
 

@@ -64,14 +64,14 @@ export function useGsapContext(
 // ============================================
 
 export function useScrollReveal(
-  selector: string,
+  selector: string = '',
   options: ScrollRevealOptions = {}
 ): RefObject<HTMLDivElement | null> {
   const { y = 32, opacity = 0, duration = 0.7, stagger = 0.12, start = 'top 85%', once = true } = options;
   const scope = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!scope.current || prefersReducedMotion()) return;
+    if (!scope.current || prefersReducedMotion() || !selector) return;
 
     const ctx = gsap.context(() => {
       // fromTo with immediateRender:false ensures elements stay VISIBLE

@@ -6,8 +6,8 @@ import { NextRequest } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { hasPermission, PERMISSIONS, type RoleKey } from '@/lib/auth';
-import { sanitizeString } from '@/lib/security';
-import { apiResponse, apiError, requireAuth } from '@/lib/middleware';
+import { apiRateLimiter, sanitizeString } from '@/lib/security';
+import { apiResponse, apiError, requireAuth, checkRateLimit } from '@/lib/middleware';
 import { createAuditLog } from '@/lib/audit';
 
 // Valid enum values per Prisma schema
@@ -20,6 +20,9 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const rl = await checkRateLimit(request, apiRateLimiter, 'cases');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const auth = await requireAuth(request);
     if (!auth.authenticated) return auth.error!;
 
@@ -103,6 +106,9 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const rl = await checkRateLimit(request, apiRateLimiter, 'cases');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const auth = await requireAuth(request);
     if (!auth.authenticated) return auth.error!;
 
@@ -236,6 +242,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const rl = await checkRateLimit(request, apiRateLimiter, 'cases');
+    if (!rl.allowed) return apiError('Too many requests', 429, 'RATE_LIMITED', rl.headers);
+
     const auth = await requireAuth(request);
     if (!auth.authenticated) return auth.error!;
 
