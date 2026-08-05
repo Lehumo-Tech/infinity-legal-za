@@ -5,8 +5,8 @@ No packages! Deleted empty lockfile
 [1.00ms] done
 [next-dev] Running bun run dev...
 $ bun --hot index.ts
-58 |     nextProcess = null;
-59 |   });[NextDev] Starting Next.js on port 3000...
+[NextDev] Health endpoint on port 3001
+[NextDev] Starting Next.js on port 3000...
 [Next ERR] ⨯ Failed to start server
 [Next ERR] Error: listen EADDRINUSE: address already in use :::3000
     at <unknown> (Error: listen EADDRINUSE: address already in use :::3000)
@@ -17,8 +17,11 @@ $ bun --hot index.ts
   address: '::',
   port: 3000
 }
+[Next] Attention: Next.js now collects completely anonymous telemetry regarding usage.
+[Next] This information is used to shape Next.js' roadmap and prioritize features.
+You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+https://nextjs.org/telemetry
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 1/50)
 [NextDev] Starting Next.js on port 3000...
@@ -48,6 +51,7 @@ $ bun --hot index.ts
   port: 3000
 }
 [Next] [?25h
+[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 3/50)
 [NextDev] Starting Next.js on port 3000...
@@ -152,7 +156,6 @@ $ bun --hot index.ts
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 10/50)
 [NextDev] Starting Next.js on port 3000...
@@ -167,7 +170,6 @@ $ bun --hot index.ts
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 11/50)
 [NextDev] Starting Next.js on port 3000...
@@ -182,7 +184,6 @@ $ bun --hot index.ts
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 12/50)
 [NextDev] Starting Next.js on port 3000...
@@ -197,7 +198,6 @@ $ bun --hot index.ts
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 13/50)
 [NextDev] Starting Next.js on port 3000...
@@ -227,7 +227,6 @@ $ bun --hot index.ts
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 15/50)
 [NextDev] Starting Next.js on port 3000...
@@ -242,7 +241,6 @@ $ bun --hot index.ts
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 16/50)
 [NextDev] Starting Next.js on port 3000...
@@ -302,7 +300,6 @@ $ bun --hot index.ts
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 20/50)
 [NextDev] Starting Next.js on port 3000...
@@ -332,7 +329,6 @@ $ bun --hot index.ts
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 22/50)
 [NextDev] Starting Next.js on port 3000...
@@ -407,7 +403,6 @@ $ bun --hot index.ts
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 27/50)
 [NextDev] Starting Next.js on port 3000...
@@ -422,7 +417,6 @@ $ bun --hot index.ts
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 28/50)
 [NextDev] Starting Next.js on port 3000...
@@ -452,7 +446,6 @@ $ bun --hot index.ts
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 30/50)
 [NextDev] Starting Next.js on port 3000...
@@ -482,7 +475,6 @@ $ bun --hot index.ts
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 32/50)
 [NextDev] Starting Next.js on port 3000...
@@ -497,7 +489,6 @@ $ bun --hot index.ts
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 33/50)
 [NextDev] Starting Next.js on port 3000...
@@ -512,7 +503,6 @@ $ bun --hot index.ts
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 34/50)
 [NextDev] Starting Next.js on port 3000...
@@ -557,7 +547,6 @@ $ bun --hot index.ts
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 37/50)
 [NextDev] Starting Next.js on port 3000...
@@ -632,7 +621,6 @@ $ bun --hot index.ts
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 42/50)
 [NextDev] Starting Next.js on port 3000...
@@ -707,7 +695,6 @@ $ bun --hot index.ts
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 47/50)
 [NextDev] Starting Next.js on port 3000...
@@ -722,7 +709,6 @@ $ bun --hot index.ts
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 48/50)
 [NextDev] Starting Next.js on port 3000...
@@ -767,7 +753,6 @@ $ bun --hot index.ts
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Max restarts reached.
 error: script "dev" exited with code 1

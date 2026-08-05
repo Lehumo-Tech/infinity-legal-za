@@ -47,9 +47,20 @@ const PUBLIC_API_ROUTES = [
 const ALLOWED_ORIGIN = process.env.NEXT_PUBLIC_APP_URL || 'https://infinitylegal.org';
 
 // Content Security Policy (Stripe + Resend + PostHog + Sentry + Clerk)
+//
+// SECURITY (audit H-09): 'unsafe-eval' is REMOVED in production — it's a
+// major XSS vector (allows eval(), new Function(), etc.). In DEVELOPMENT
+// only, 'unsafe-eval' is added back because React's dev mode uses eval()
+// for stack-trace reconstruction and Turbopack HMR relies on it. React
+// never uses eval() in production builds, so the prod CSP stays locked down.
+//
+// 'unsafe-inline' is retained in both modes because removing it requires
+// nonce-based CSP infrastructure (a separate refactor); inline styles from
+// Next.js + styled-components need it.
+const IS_DEV = process.env.NODE_ENV === 'development';
 const CSP_HEADER = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://js.stripe.com/v3 https://www.payfast.co.za https://sandbox.payfast.co.za https://app.posthog.com https://browser.sentry-cdn.com https://clerk.cloudflare.com",
+  `script-src 'self' 'unsafe-inline'${IS_DEV ? " 'unsafe-eval'" : ''} https://js.stripe.com https://js.stripe.com/v3 https://www.payfast.co.za https://sandbox.payfast.co.za https://app.posthog.com https://browser.sentry-cdn.com https://clerk.cloudflare.com`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "img-src 'self' data: https: blob:",
   "font-src 'self' https://fonts.gstatic.com",

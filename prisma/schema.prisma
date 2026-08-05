@@ -86,9 +86,9 @@ model User {
 
   // Reverse relations
   client_profile            Client?
-  departmentOrg             Department?        @relation("DepartmentMembers", fields: [department_id], references: [id])
+  departmentOrg             Department?        @relation("DepartmentMembers", fields: [department_id], references: [id], onDelete: SetNull)
   department_head           Department[]       @relation("DepartmentHead")
-  manager                   User?              @relation("UserManager", fields: [manager_id], references: [id])
+  manager                   User?              @relation("UserManager", fields: [manager_id], references: [id], onDelete: SetNull)
   direct_reports            User[]             @relation("UserManager")
   cases_as_attorney         Case[]
   cases_as_paralegal        Case[]             @relation("CaseParalegal")
@@ -150,8 +150,8 @@ model Department {
   created_at  DateTime @default(now())
   updated_at  DateTime @updatedAt
 
-  head     User?        @relation("DepartmentHead", fields: [head_id], references: [id])
-  parent   Department?  @relation("DepartmentHierarchy", fields: [parent_id], references: [id])
+  head     User?        @relation("DepartmentHead", fields: [head_id], references: [id], onDelete: SetNull)
+  parent   Department?  @relation("DepartmentHierarchy", fields: [parent_id], references: [id], onDelete: Cascade)
   children Department[] @relation("DepartmentHierarchy")
   members  User[]       @relation("DepartmentMembers")
 
@@ -234,9 +234,9 @@ model Client {
   created_at             DateTime  @default(now())
   updated_at             DateTime  @updatedAt
 
-  user               User               @relation(fields: [user_id], references: [id])
-  plan               PricingPlan?       @relation(fields: [plan_id], references: [id])
-  referrer           User?              @relation("ClientReferrer", fields: [referrer_user_id], references: [id])
+  user               User               @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  plan               PricingPlan?       @relation(fields: [plan_id], references: [id], onDelete: SetNull)
+  referrer           User?              @relation("ClientReferrer", fields: [referrer_user_id], references: [id], onDelete: SetNull)
   cases              Case[]
   intake_submissions IntakeSubmission[] @relation("IntakeClient")
   subscriptions      UserSubscription[]
@@ -265,7 +265,7 @@ model ConsentLog {
   version      String?
   created_at   DateTime @default(now())
 
-  user User? @relation(fields: [user_id], references: [id])
+  user User? @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@index([user_id])
   @@index([consent_type])
@@ -330,8 +330,8 @@ model UserSubscription {
   created_at             DateTime  @default(now())
   updated_at             DateTime  @updatedAt
 
-  client          Client          @relation(fields: [client_id], references: [id])
-  plan            PricingPlan     @relation(fields: [plan_id], references: [id])
+  client          Client          @relation(fields: [client_id], references: [id], onDelete: Cascade)
+  plan            PricingPlan     @relation(fields: [plan_id], references: [id], onDelete: Restrict)
   payment_records PaymentRecord[]
   invoices        Invoice[]
 
@@ -381,11 +381,11 @@ model PaymentRecord {
   created_at          DateTime  @default(now())
   updated_at          DateTime  @default(now()) @updatedAt
 
-  subscription   UserSubscription? @relation(fields: [subscription_id], references: [id])
-  case           Case?             @relation(fields: [case_id], references: [id])
-  client         Client            @relation(fields: [client_id], references: [id])
-  invoice        Invoice?          @relation(fields: [invoice_id], references: [id])
-  refunds        Refund[]
+  subscription  UserSubscription? @relation(fields: [subscription_id], references: [id], onDelete: SetNull)
+  case          Case?             @relation(fields: [case_id], references: [id], onDelete: SetNull)
+  client        Client            @relation(fields: [client_id], references: [id], onDelete: Cascade)
+  invoice       Invoice?          @relation(fields: [invoice_id], references: [id], onDelete: SetNull)
+  refunds       Refund[]
   consultations Consultation[]    @relation("ConsultationPayment")
 
   @@index([subscription_id])
@@ -425,8 +425,8 @@ model Invoice {
   created_at             DateTime  @default(now())
   updated_at             DateTime  @updatedAt
 
-  subscription    UserSubscription? @relation(fields: [subscription_id], references: [id])
-  client          Client            @relation(fields: [client_id], references: [id])
+  subscription    UserSubscription? @relation(fields: [subscription_id], references: [id], onDelete: SetNull)
+  client          Client            @relation(fields: [client_id], references: [id], onDelete: Cascade)
   payment_records PaymentRecord[]
   time_entries    TimeEntry[]       @relation("TimeEntryInvoice")
 
@@ -457,8 +457,8 @@ model Refund {
   created_at        DateTime  @default(now())
   updated_at        DateTime  @default(now()) @updatedAt
 
-  payment   PaymentRecord @relation(fields: [payment_id], references: [id])
-  processor User          @relation("RefundProcessor", fields: [processed_by], references: [id])
+  payment   PaymentRecord @relation(fields: [payment_id], references: [id], onDelete: Cascade)
+  processor User          @relation("RefundProcessor", fields: [processed_by], references: [id], onDelete: Cascade)
 
   @@index([payment_id])
   @@index([status])
@@ -507,9 +507,9 @@ model Case {
   created_at      DateTime  @default(now())
   updated_at      DateTime  @updatedAt
 
-  client             Client             @relation(fields: [client_id], references: [id])
-  attorney           User?              @relation(fields: [attorney_id], references: [id])
-  paralegal          User?              @relation("CaseParalegal", fields: [paralegal_id], references: [id])
+  client             Client             @relation(fields: [client_id], references: [id], onDelete: Cascade)
+  attorney           User?              @relation(fields: [attorney_id], references: [id], onDelete: SetNull)
+  paralegal          User?              @relation("CaseParalegal", fields: [paralegal_id], references: [id], onDelete: SetNull)
   intake_submissions IntakeSubmission[]
   documents          Document[]
   tasks              Task[]
@@ -551,8 +551,8 @@ model CaseParty {
   created_at           DateTime @default(now())
   updated_at           DateTime @updatedAt
 
-  case    Case  @relation(fields: [case_id], references: [id])
-  addedBy User? @relation("CasePartyAddedBy", fields: [added_by], references: [id])
+  case    Case  @relation(fields: [case_id], references: [id], onDelete: Cascade)
+  addedBy User? @relation("CasePartyAddedBy", fields: [added_by], references: [id], onDelete: SetNull)
 
   @@index([case_id])
   @@index([role])
@@ -572,8 +572,8 @@ model CaseTimeline {
   is_system_event   Boolean  @default(false)
   created_at        DateTime @default(now())
 
-  case      Case  @relation(fields: [case_id], references: [id])
-  performer User? @relation(fields: [performed_by], references: [id])
+  case      Case  @relation(fields: [case_id], references: [id], onDelete: Cascade)
+  performer User? @relation(fields: [performed_by], references: [id], onDelete: SetNull)
 
   @@index([case_id])
   @@index([event_type])
@@ -593,8 +593,8 @@ model PrivilegedNote {
   created_at    DateTime @default(now())
   updated_at    DateTime @updatedAt
 
-  case   Case @relation(fields: [case_id], references: [id])
-  author User @relation(fields: [author_id], references: [id])
+  case   Case @relation(fields: [case_id], references: [id], onDelete: Cascade)
+  author User @relation(fields: [author_id], references: [id], onDelete: Cascade)
 
   @@index([case_id])
   @@index([author_id])
@@ -628,10 +628,10 @@ model Consultation {
   created_at          DateTime  @default(now())
   updated_at          DateTime  @updatedAt
 
-  case     Case?           @relation(fields: [case_id], references: [id])
-  client   User            @relation("ConsultationClient", fields: [client_id], references: [id])
-  attorney User?           @relation("ConsultationAttorney", fields: [attorney_id], references: [id])
-  payment  PaymentRecord?  @relation("ConsultationPayment", fields: [payment_id], references: [id])
+  case     Case?          @relation(fields: [case_id], references: [id], onDelete: SetNull)
+  client   User           @relation("ConsultationClient", fields: [client_id], references: [id], onDelete: Cascade)
+  attorney User?          @relation("ConsultationAttorney", fields: [attorney_id], references: [id], onDelete: SetNull)
+  payment  PaymentRecord? @relation("ConsultationPayment", fields: [payment_id], references: [id], onDelete: SetNull)
 
   @@index([case_id])
   @@index([client_id, scheduled_at, status])
@@ -667,10 +667,10 @@ model Task {
   created_at        DateTime  @default(now())
   updated_at        DateTime  @updatedAt
 
-  case         Case?       @relation(fields: [case_id], references: [id])
-  assignee     User        @relation("TaskAssignedTo", fields: [assigned_to], references: [id])
-  creator      User        @relation("TaskCreatedBy", fields: [created_by], references: [id])
-  parent       Task?       @relation("TaskHierarchy", fields: [parent_task_id], references: [id])
+  case         Case?       @relation(fields: [case_id], references: [id], onDelete: SetNull)
+  assignee     User        @relation("TaskAssignedTo", fields: [assigned_to], references: [id], onDelete: Cascade)
+  creator      User        @relation("TaskCreatedBy", fields: [created_by], references: [id], onDelete: Cascade)
+  parent       Task?       @relation("TaskHierarchy", fields: [parent_task_id], references: [id], onDelete: Cascade)
   subtasks     Task[]      @relation("TaskHierarchy")
   time_entries TimeEntry[]
 
@@ -702,10 +702,10 @@ model TimeEntry {
   created_at  DateTime  @default(now())
   updated_at  DateTime  @updatedAt
 
-  case    Case?    @relation(fields: [case_id], references: [id])
-  task    Task?    @relation(fields: [task_id], references: [id])
-  user    User     @relation(fields: [user_id], references: [id])
-  invoice Invoice? @relation("TimeEntryInvoice", fields: [invoice_id], references: [id])
+  case    Case?    @relation(fields: [case_id], references: [id], onDelete: SetNull)
+  task    Task?    @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  invoice Invoice? @relation("TimeEntryInvoice", fields: [invoice_id], references: [id], onDelete: SetNull)
 
   @@index([user_id, case_id, started_at])
   @@index([case_id])
@@ -746,9 +746,9 @@ model Document {
   created_at         DateTime  @default(now())
   updated_at         DateTime  @updatedAt
 
-  case            Case?           @relation(fields: [case_id], references: [id])
-  uploader        User?           @relation(fields: [uploaded_by], references: [id])
-  parent_document Document?       @relation("DocumentHierarchy", fields: [parent_document_id], references: [id])
+  case            Case?           @relation(fields: [case_id], references: [id], onDelete: SetNull)
+  uploader        User?           @relation(fields: [uploaded_by], references: [id], onDelete: SetNull)
+  parent_document Document?       @relation("DocumentHierarchy", fields: [parent_document_id], references: [id], onDelete: Cascade)
   child_documents Document[]      @relation("DocumentHierarchy")
   shares          DocumentShare[]
 
@@ -780,9 +780,9 @@ model DocumentShare {
   created_at         DateTime  @default(now())
   updated_at         DateTime  @default(now()) @updatedAt
 
-  document Document @relation(fields: [document_id], references: [id])
-  grantor  User     @relation("DocumentShareGrantor", fields: [granted_by], references: [id])
-  grantee  User?    @relation("DocumentShareGrantee", fields: [granted_to_user_id], references: [id])
+  document Document @relation(fields: [document_id], references: [id], onDelete: Cascade)
+  grantor  User     @relation("DocumentShareGrantor", fields: [granted_by], references: [id], onDelete: Cascade)
+  grantee  User?    @relation("DocumentShareGrantee", fields: [granted_to_user_id], references: [id], onDelete: SetNull)
 
   @@index([document_id, expires_at])
   @@index([granted_by])
@@ -841,10 +841,10 @@ model IntakeSubmission {
   created_at          DateTime  @default(now())
   updated_at          DateTime  @updatedAt
 
-  client      Client?           @relation("IntakeClient", fields: [client_id], references: [id])
-  case        Case?             @relation(fields: [case_id], references: [id])
-  reviewer    User?             @relation("IntakeReviewer", fields: [reviewed_by], references: [id])
-  assignee    User?             @relation("LeadAssignee", fields: [assigned_to], references: [id])
+  client      Client?           @relation("IntakeClient", fields: [client_id], references: [id], onDelete: SetNull)
+  case        Case?             @relation(fields: [case_id], references: [id], onDelete: SetNull)
+  reviewer    User?             @relation("IntakeReviewer", fields: [reviewed_by], references: [id], onDelete: SetNull)
+  assignee    User?             @relation("LeadAssignee", fields: [assigned_to], references: [id], onDelete: SetNull)
   ai_sessions AiIntakeSession[]
   ai_analyses AiAnalysis[]
 
@@ -883,9 +883,9 @@ model ContactMessage {
   created_at       DateTime  @default(now())
   updated_at       DateTime  @updatedAt
 
-  client   Client? @relation(fields: [client_id], references: [id])
-  assignee User?   @relation("ContactMessageAssignee", fields: [assigned_to], references: [id])
-  resolver User?   @relation("ContactMessageResolver", fields: [resolved_by], references: [id])
+  client   Client? @relation(fields: [client_id], references: [id], onDelete: SetNull)
+  assignee User?   @relation("ContactMessageAssignee", fields: [assigned_to], references: [id], onDelete: SetNull)
+  resolver User?   @relation("ContactMessageResolver", fields: [resolved_by], references: [id], onDelete: SetNull)
 
   @@index([status, created_at])
   @@index([email])
@@ -920,10 +920,10 @@ model Message {
   metadata          Json?
   created_at        DateTime  @default(now())
 
-  case           Case?     @relation(fields: [case_id], references: [id])
-  sender         User      @relation("MessageSender", fields: [sender_id], references: [id])
-  recipient      User?     @relation("MessageRecipient", fields: [recipient_id], references: [id])
-  parent_message Message?  @relation("MessageThread", fields: [parent_message_id], references: [id])
+  case           Case?     @relation(fields: [case_id], references: [id], onDelete: SetNull)
+  sender         User      @relation("MessageSender", fields: [sender_id], references: [id], onDelete: Cascade)
+  recipient      User?     @relation("MessageRecipient", fields: [recipient_id], references: [id], onDelete: SetNull)
+  parent_message Message?  @relation("MessageThread", fields: [parent_message_id], references: [id], onDelete: Cascade)
   replies        Message[] @relation("MessageThread")
 
   @@index([case_id])
@@ -954,7 +954,7 @@ model Notification {
   created_at DateTime  @default(now())
   updated_at DateTime  @default(now()) @updatedAt
 
-  user User @relation(fields: [user_id], references: [id])
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@index([user_id, is_read, created_at])
   @@index([type])
@@ -989,7 +989,7 @@ model AiIntakeSession {
   created_at           DateTime  @default(now())
   updated_at           DateTime  @updatedAt
 
-  intake_submission IntakeSubmission? @relation(fields: [intake_submission_id], references: [id])
+  intake_submission IntakeSubmission? @relation(fields: [intake_submission_id], references: [id], onDelete: Cascade)
 
   @@index([session_token])
   @@index([status])
@@ -1023,9 +1023,9 @@ model AiAnalysis {
   created_at         DateTime  @default(now())
   updated_at         DateTime  @updatedAt
 
-  case      Case?             @relation(fields: [case_id], references: [id])
-  intake    IntakeSubmission? @relation(fields: [intake_id], references: [id])
-  requester User?             @relation(fields: [requested_by], references: [id])
+  case      Case?             @relation(fields: [case_id], references: [id], onDelete: SetNull)
+  intake    IntakeSubmission? @relation(fields: [intake_id], references: [id], onDelete: SetNull)
+  requester User?             @relation(fields: [requested_by], references: [id], onDelete: SetNull)
 
   @@index([case_id])
   @@index([analysis_type])
@@ -1056,7 +1056,7 @@ model AiChatSession {
   created_at      DateTime  @default(now())
   updated_at      DateTime  @updatedAt
 
-  user     User?           @relation(fields: [user_id], references: [id])
+  user     User?           @relation(fields: [user_id], references: [id], onDelete: SetNull)
   messages AiChatMessage[]
 
   @@index([user_id, last_message_at])
@@ -1109,8 +1109,8 @@ model LegalMemo {
   created_at       DateTime @default(now())
   updated_at       DateTime @updatedAt
 
-  case   Case? @relation(fields: [case_id], references: [id])
-  author User  @relation("LegalMemoAuthor", fields: [author_id], references: [id])
+  case   Case? @relation(fields: [case_id], references: [id], onDelete: SetNull)
+  author User  @relation("LegalMemoAuthor", fields: [author_id], references: [id], onDelete: Cascade)
 
   @@index([case_id])
   @@index([author_id])
@@ -1150,7 +1150,7 @@ model CommunicationLog {
   created_at      DateTime  @default(now())
   updated_at      DateTime  @updatedAt
 
-  user User? @relation(fields: [user_id], references: [id])
+  user User? @relation(fields: [user_id], references: [id], onDelete: SetNull)
 
   @@index([user_id, created_at])
   @@index([channel, status, created_at])
@@ -1211,7 +1211,7 @@ model AuditLog {
   user_agent    String?
   created_at    DateTime @default(now())
 
-  user User? @relation(fields: [user_id], references: [id])
+  user User? @relation(fields: [user_id], references: [id], onDelete: SetNull)
 
   @@index([action, created_at])
   @@index([user_id, created_at])
@@ -1238,7 +1238,7 @@ model WebhookEvent {
   created_at    DateTime @default(now())
   updated_at    DateTime @default(now()) @updatedAt
   user_id       String?
-  user          User?    @relation(fields: [user_id], references: [id])
+  user          User?    @relation(fields: [user_id], references: [id], onDelete: SetNull)
 
   @@unique([provider, event_id])
   @@index([provider, event_type])
@@ -1267,7 +1267,7 @@ model BackupRecord {
   metadata         Json?
   created_at       DateTime  @default(now())
 
-  initiator User @relation(fields: [initiated_by], references: [id])
+  initiator User @relation(fields: [initiated_by], references: [id], onDelete: Cascade)
 
   @@index([status, created_at])
   @@index([backup_type])
@@ -1290,7 +1290,7 @@ model SystemSetting {
   created_at  DateTime @default(now())
   updated_at  DateTime @updatedAt
 
-  updater User? @relation("SystemSettingUpdater", fields: [updated_by], references: [id])
+  updater User? @relation("SystemSettingUpdater", fields: [updated_by], references: [id], onDelete: SetNull)
 
   @@index([key])
   @@index([updated_by])
@@ -1324,7 +1324,7 @@ model LegalArticle {
   created_at       DateTime  @default(now())
   updated_at       DateTime  @updatedAt
 
-  author User? @relation("ArticleAuthor", fields: [author_id], references: [id])
+  author User? @relation("ArticleAuthor", fields: [author_id], references: [id], onDelete: SetNull)
 
   @@index([slug])
   @@index([category])

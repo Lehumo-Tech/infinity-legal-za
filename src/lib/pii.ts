@@ -339,6 +339,13 @@ export function createPIIExtension() {
 // ---------------------------------------------------------------------------
 
 export function hashPII(value: string): string {
-  const key = process.env.ENCRYPTION_KEY || 'dev-only-encryption-key-32ch!!';
+  // SECURITY: never fall back to a hardcoded dev key — require ENCRYPTION_KEY.
+  const key = process.env.ENCRYPTION_KEY;
+  if (!key || key.length < 32) {
+    throw new Error(
+      'ENCRYPTION_KEY must be set (>=32 chars) to hash PII. ' +
+      'Generate one with `openssl rand -hex 32` and put it in .env.local.'
+    );
+  }
   return createHmac('sha256', key).update(value).digest('hex');
 }

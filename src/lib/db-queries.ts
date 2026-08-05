@@ -8,6 +8,14 @@
 import { db } from '@/lib/db'
 import type { Prisma } from '@prisma/client'
 
+// NOTE on `count: Promise<unknown>`: the Prisma client is wrapped with a
+// `$extends()` extension (see src/lib/pii.ts) for transparent PII encryption.
+// Prisma's type inference for extended clients widens `count()`'s return type
+// to `Promise<number | {}>` instead of `Promise<number>`. To keep these
+// generic helpers compatible with the extended client, we accept any
+// count return shape and cast to `number` at the call site (the runtime value
+// is always a real number — only the static type is widened).
+
 // ============================================================
 // Types
 // ============================================================
@@ -50,7 +58,7 @@ export async function paginate<
   T extends Record<string, unknown>,
   M extends {
     findMany: (args: any) => Promise<T[]>
-    count: (args: any) => Promise<number>
+    count: (args: any) => Promise<unknown> // widened for $extends compatibility (see note above)
   }
 >(
   model: M,
@@ -77,10 +85,11 @@ export async function paginate<
     findManyArgs.select = select
   }
 
-  const [data, total] = await Promise.all([
+  const [data, totalRaw] = await Promise.all([
     model.findMany(findManyArgs),
     model.count({ where }),
   ])
+  const total: number = typeof totalRaw === 'number' ? totalRaw : Number(totalRaw) || 0
 
   const duration = performance.now() - startTime
   logQueryTime('paginate', duration)
@@ -153,12 +162,18 @@ export async function cursorPaginate<
 /**
  * Execute multiple operations in a transaction.
  * Automatically rolls back on error.
+ *
+ * NOTE: the `tx` parameter is typed as `any` because Prisma's extended client
+ * (after `$extends()` for PII encryption) produces a transaction client type
+ * that doesn't structurally match `Prisma.TransactionClient`. The runtime
+ * behavior is identical — only the static type is widened. Casts inside the
+ * callback should use the model names directly (e.g. `tx.case.findMany()`).
  */
 export async function executeInTransaction<T>(
-  fn: (tx: Prisma.TransactionClient) => Promise<T>,
+  fn: (tx: any) => Promise<T>,
   options?: { maxWait?: number; timeout?: number }
 ): Promise<T> {
-  return db.$transaction(fn, {
+  return db.$transaction(fn as any, {
     maxWait: options?.maxWait ?? 5000,
     timeout: options?.timeout ?? 10000,
   })

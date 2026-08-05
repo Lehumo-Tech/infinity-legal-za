@@ -103,32 +103,31 @@ export function getPayFastValidateUrl(): string {
 }
 
 export function getMerchantId(): string {
-  const mode = getPayFastMode();
+  // SECURITY: Never fall back to hardcoded sandbox credentials. If the env var
+  // is missing, throw — the operator must set PAYFAST_MERCHANT_ID explicitly
+  // (even in sandbox mode). Silently using the publicly-documented sandbox
+  // merchant id '10000100' risks routing real customer payments to the wrong
+  // account when PAYFAST_MODE is misconfigured.
   const merchantId = process.env.PAYFAST_MERCHANT_ID;
-
   if (!merchantId) {
-    if (mode === 'live') {
-      throw new Error('PAYFAST_MERCHANT_ID is required in live mode. Set it in your environment variables.');
-    }
-    // Sandbox default — only used when PAYFAST_MODE=sandbox
-    return '10000100';
+    const mode = getPayFastMode();
+    throw new Error(
+      `PAYFAST_MERCHANT_ID is required (current PAYFAST_MODE=${mode}). Set it in your environment variables — do not rely on built-in defaults.`
+    );
   }
-
   return merchantId;
 }
 
 export function getMerchantKey(): string {
-  const mode = getPayFastMode();
+  // SECURITY: Same rationale as getMerchantId() — never fall back to the
+  // publicly-known sandbox merchant key '46f0cd694581a'.
   const merchantKey = process.env.PAYFAST_MERCHANT_KEY;
-
   if (!merchantKey) {
-    if (mode === 'live') {
-      throw new Error('PAYFAST_MERCHANT_KEY is required in live mode. Set it in your environment variables.');
-    }
-    // Sandbox default — only used when PAYFAST_MODE=sandbox
-    return '46f0cd694581a';
+    const mode = getPayFastMode();
+    throw new Error(
+      `PAYFAST_MERCHANT_KEY is required (current PAYFAST_MODE=${mode}). Set it in your environment variables — do not rely on built-in defaults.`
+    );
   }
-
   return merchantKey;
 }
 

@@ -16,7 +16,18 @@ import { db } from '@/lib/db';
 // JWT HELPERS
 // ============================================
 
-const JWT_SECRET = process.env.JWT_SECRET || process.env.ENCRYPTION_KEY || 'dev-only-jwt-secret-key-32ch!';
+// JWT signing secret. Prefer JWT_SECRET, fall back to ENCRYPTION_KEY (which is
+// also a 256-bit hex string) for backward compat. If NEITHER is set, throw at
+// module load — silently signing tokens with a hardcoded "dev-only" fallback
+// is a critical security bug (anyone who reads the source can forge tokens).
+const JWT_SECRET = (process.env.JWT_SECRET || process.env.ENCRYPTION_KEY || '').trim();
+if (!JWT_SECRET || JWT_SECRET.length < 32) {
+  throw new Error(
+    'JWT_SECRET (or ENCRYPTION_KEY) must be set to a >=32-char random string. ' +
+    'Generate one with `openssl rand -hex 32` and put it in .env.local (dev) or ' +
+    'the deployment env vars (prod). Refusing to start without a proper secret.'
+  );
+}
 const JWT_EXPIRY_SECONDS = 7 * 24 * 60 * 60; // 7 days
 const JWT_ISSUER = 'infinity-legal-za';
 

@@ -129,18 +129,24 @@ export function sanitizeObject<T extends Record<string, unknown>>(obj: T): T {
 // ENCRYPTION (AES-256-GCM)
 // ============================================
 
-// SECURITY: Encryption key — must be set via ENCRYPTION_KEY environment variable
-// Lazy initialization to avoid throwing during build/static generation
+// SECURITY: Encryption key — must be set via ENCRYPTION_KEY environment variable.
+// Lazy initialization to avoid throwing during build/static generation.
+// NEVER fall back to a hardcoded "dev-only" key — even in dev, a missing
+// ENCRYPTION_KEY is a misconfiguration that should fail loudly. The .env.local
+// file (gitignored) is the single source of truth for dev secrets.
 let _encryptionKey: string | null = null;
 
 function getEncryptionKey(): string {
   if (_encryptionKey) return _encryptionKey;
   const key = process.env.ENCRYPTION_KEY;
-  if (!key && process.env.NODE_ENV === 'production') {
-    throw new Error('ENCRYPTION_KEY environment variable is required in production');
+  if (!key || key.length < 32) {
+    throw new Error(
+      'ENCRYPTION_KEY environment variable must be set to a >=32-char random string. ' +
+      'Generate one with `openssl rand -hex 32` and put it in .env.local (dev) or ' +
+      'the deployment env vars (prod). Refusing to use a hardcoded fallback.'
+    );
   }
-  // Dev-only fallback (NOT for production use)
-  _encryptionKey = key || 'dev-only-encryption-key-32ch!!';
+  _encryptionKey = key;
   return _encryptionKey;
 }
 const ALGORITHM = 'aes-256-gcm';

@@ -2,11 +2,28 @@
  * GET /api/report — Infinity Legal ZA Client Functionality Report
  * Returns a professionally formatted HTML page with print styles
  * Publicly accessible (linked from login page for client preview)
+ *
+ * SECURITY: Rate-limited (5 requests / 5 min per IP) to prevent abuse —
+ * the response is a large static HTML doc, so an attacker could otherwise
+ * hammer this endpoint to amplify bandwidth / scraping. (audit H-07)
  */
 
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { contactRateLimiter } from '@/lib/security';
+import { checkRateLimit } from '@/lib/middleware';
 
 export async function GET(request: NextRequest) {
+  // Rate limit (5 / 5min — same bucket as the contact form). Report is a
+  // heavy static doc; anonymous visitors don't need to fetch it more than a
+  // handful of times per session.
+  const rl = await checkRateLimit(request, contactRateLimiter, 'report');
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { success: false, error: { message: 'Too many requests. Please try again later.', code: 'RATE_LIMITED' } },
+      { status: 429, headers: rl.headers || {} }
+    );
+  }
+
   // Note: This endpoint is intentionally public so clients can preview the report
   // from the login page without authentication
   const generatedDate = new Date().toLocaleDateString('en-ZA', {
