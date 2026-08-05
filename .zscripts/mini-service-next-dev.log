@@ -6,11 +6,8 @@ No packages! Deleted empty lockfile
 [next-dev] Running bun run dev...
 $ bun --hot index.ts
 58 |     nextProcess = null;
-59 |   });
-60 | }
-61 | 
-62 | // Health check
-63 | con[Next ERR] ⨯ Failed to start server
+59 |   });[NextDev] Starting Next.js on port 3000...
+[Next ERR] ⨯ Failed to start server
 [Next ERR] Error: listen EADDRINUSE: address already in use :::3000
     at <unknown> (Error: listen EADDRINUSE: address already in use :::3000)
     at new Promise (<anonymous>) {
@@ -51,7 +48,6 @@ $ bun --hot index.ts
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 3/50)
 [NextDev] Starting Next.js on port 3000...
@@ -96,6 +92,7 @@ $ bun --hot index.ts
   port: 3000
 }
 [Next] [?25h
+[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 6/50)
 [NextDev] Starting Next.js on port 3000...
@@ -245,6 +242,7 @@ $ bun --hot index.ts
   port: 3000
 }
 [Next] [?25h
+[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 16/50)
 [NextDev] Starting Next.js on port 3000...
@@ -394,6 +392,7 @@ $ bun --hot index.ts
   port: 3000
 }
 [Next] [?25h
+[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 26/50)
 [NextDev] Starting Next.js on port 3000...
@@ -423,6 +422,7 @@ $ bun --hot index.ts
   port: 3000
 }
 [Next] [?25h
+[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 28/50)
 [NextDev] Starting Next.js on port 3000...

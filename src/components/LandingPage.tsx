@@ -7,13 +7,12 @@ import {
   MessageSquare, Zap, Globe, Smartphone,
   AlertTriangle, RefreshCw, LayoutDashboard, Phone, Mail, MapPin,
   TrendingUp, Landmark, Gavel, Users, Bell, Database,
-  Heart, MessageCircle, Bookmark,
+  ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { Carousel, CarouselContent, CarouselItem, CarouselPrevious, CarouselNext, type CarouselApi } from '@/components/ui/carousel';
 import ReactMarkdown from 'react-markdown';
 import { useScrollReveal, useMagneticButton } from '@/lib/gsap';
 import Image from 'next/image';
@@ -440,81 +439,92 @@ function HeroSection() {
 }
 
 // ============================================
-// SHOWCASE CAROUSEL — liquid-glass + bento + spatial UI
-// DB-driven via /api/showcase-slides (with static fallback). Cycles 5 product
-// screenshots (attorney dashboard + 4 mobile app screens) inside a liquid-glass
-// stage with a bento thumbnail rail, gold progress dots, and glass nav buttons.
+// HERO CAROUSEL — exact replica of infinitylegal.org landing hero
+// DB-driven via /api/showcase-slides (with static fallback). 3 crossfading
+// full-bleed slides (attorney / technology / clients) with Ken Burns effect,
+// gradient overlays, badge + title-highlight + subtitle + CTA per slide,
+// top progress bar, counter + dots + prev/next arrows.
 // ============================================
 type ShowcaseSlide = {
   id: string;
   slug: string;
   title: string;
+  title_highlight?: string | null;
   subtitle: string;
+  badge?: string | null;
+  badge_icon?: string | null;
   image_url: string;
+  image_alt?: string | null;
   image_type: 'portrait' | 'landscape';
   cta_label?: string | null;
   cta_href?: string | null;
 };
 
 const SHOWCASE_FALLBACK: ShowcaseSlide[] = [
-  { id: 'fb-0', slug: 'attorney-dashboard', title: 'Command center for your firm', subtitle: 'Real-time caseload, revenue, and team performance — all on one screen.', image_url: '/images/campaign/dashboard.svg', image_type: 'landscape' },
-  { id: 'fb-1', slug: 'ai-assistant-app', title: 'AI legal guidance in your pocket', subtitle: 'Describe your matter and get an instant, POPIA-compliant assessment.', image_url: '/images/campaign/app-1.png', image_type: 'portrait' },
-  { id: 'fb-2', slug: 'case-timeline-app', title: 'Track every matter, end to end', subtitle: 'From intake to resolution — full timeline, documents, and team notes.', image_url: '/images/campaign/app-2.png', image_type: 'portrait' },
-  { id: 'fb-3', slug: 'document-vault-app', title: 'Your document vault, secured', subtitle: 'Encrypted storage with version control, e-signatures, and audit trails.', image_url: '/images/campaign/app-3.png', image_type: 'portrait' },
-  { id: 'fb-4', slug: 'communications-app', title: 'Communications & billing, unified', subtitle: 'Secure messaging, SMS, and email — all logged and POPIA-compliant.', image_url: '/images/campaign/app-4.png', image_type: 'portrait' },
+  {
+    id: 'fb-0',
+    slug: 'attorney',
+    title: 'South Africa\u2019s trusted',
+    title_highlight: 'legal advisors',
+    subtitle:
+      'From CCMA referrals to civil litigation and conveyancing \u2014 our legal advisors fight for your rights with precision and care.',
+    badge: 'EXPERT LEGAL REPRESENTATION',
+    badge_icon: 'shield',
+    image_url: '/images/carousel/slide-1-attorney.png',
+    image_alt:
+      'Infinity Legal legal advisor reviewing case documents in a modern Johannesburg office',
+    image_type: 'landscape',
+    cta_label: 'Get a Free AI Intake',
+    cta_href: '#intake',
+  },
+  {
+    id: 'fb-1',
+    slug: 'technology',
+    title: 'Your case, analysed',
+    title_highlight: 'in seconds',
+    subtitle:
+      'Our AI assistant reviews your matter, drafts documents, and gives your legal team the context they need \u2014 24/7, POPIA-compliant.',
+    badge: 'AI-POWERED PLATFORM',
+    badge_icon: 'sparkles',
+    image_url: '/images/carousel/slide-2-technology.png',
+    image_alt:
+      'Infinity Legal AI technology dashboard showing case analysis on a desktop screen',
+    image_type: 'landscape',
+    cta_label: 'Ask Infinity AI',
+    cta_href: '#ask-ai',
+  },
+  {
+    id: 'fb-2',
+    slug: 'clients',
+    title: 'Real outcomes for',
+    title_highlight: 'real people',
+    subtitle:
+      'Transparent pricing from R99/month. No hidden fees. Cancel anytime. Justice shouldn\u2019t be a luxury \u2014 we make it accessible.',
+    badge: 'RESULTS THAT MATTER',
+    badge_icon: 'zap',
+    image_url: '/images/carousel/slide-3-clients.png',
+    image_alt:
+      'Happy South African clients shaking hands with an Infinity Legal legal advisor',
+    image_type: 'landscape',
+    cta_label: 'View Pricing',
+    cta_href: '#pricing',
+  },
 ];
 
-// Per-slide icon (maps slug -> lucide icon for the caption + thumbnails)
-const SHOWCASE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
-  'attorney-dashboard': LayoutDashboard,
-  'ai-assistant-app': Bot,
-  'case-timeline-app': FolderKanban,
-  'document-vault-app': Database,
-  'communications-app': MessageSquare,
+// Per-slide badge icon (maps badge_icon string -> lucide component)
+const SHOWCASE_BADGE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  shield: Shield,
+  sparkles: Sparkles,
+  zap: Zap,
 };
 
-// Per-slide engagement + CTA (Instagram-style social proof + marketing CTA).
-// Falls back to these when the DB row's cta_label / cta_href are null.
-const SHOWCASE_ENGAGEMENT: Record<string, { likes: number; comments: number; ago: string }> = {
-  'attorney-dashboard': { likes: 2847, comments: 142, ago: '2 hours ago' },
-  'ai-assistant-app': { likes: 1934, comments: 87, ago: '5 hours ago' },
-  'case-timeline-app': { likes: 1562, comments: 64, ago: '1 day ago' },
-  'document-vault-app': { likes: 2105, comments: 98, ago: '1 day ago' },
-  'communications-app': { likes: 1789, comments: 71, ago: '3 days ago' },
-};
-
-const SHOWCASE_CTA: Record<string, { label: string; href: string }> = {
-  'attorney-dashboard': { label: 'Book a demo', href: '#intake' },
-  'ai-assistant-app': { label: 'Try Ask AI free', href: '#ask-ai' },
-  'case-timeline-app': { label: 'Start free trial', href: '#pricing' },
-  'document-vault-app': { label: 'See pricing', href: '#pricing' },
-  'communications-app': { label: 'Explore platform', href: '#platform' },
-};
-
-// Short label for the Stories tray (first word(s) of the title, capped)
-const SHOWCASE_STORY_LABEL: Record<string, string> = {
-  'attorney-dashboard': 'Dashboard',
-  'ai-assistant-app': 'Ask AI',
-  'case-timeline-app': 'Cases',
-  'document-vault-app': 'Vault',
-  'communications-app': 'Comms',
-};
+// Auto-advance interval (ms) — matches the live site's progress-bar duration
+const SHOWCASE_AUTOPLAY_MS = 6000;
 
 function ShowcaseCarouselSection() {
   const [slides, setSlides] = useState<ShowcaseSlide[]>(SHOWCASE_FALLBACK);
-  const [api, setApi] = useState<CarouselApi | null>(null);
   const [current, setCurrent] = useState(0);
-  const [count, setCount] = useState(0);
-  // Per-slide engagement state (keyed by slide id, so switching slides
-  // automatically shows that slide's own like/save state — no reset effect
-  // needed). `following` is per-account, so it stays as a single boolean.
-  const [likedMap, setLikedMap] = useState<Record<string, boolean>>({});
-  const [savedMap, setSavedMap] = useState<Record<string, boolean>>({});
-  const [following, setFollowing] = useState(false);
   const pausedRef = useRef(false);
-  // Pointer-down tracker — distinguishes a tap from an embla drag so that
-  // dragging the carousel doesn't also fire the tap-to-advance click.
-  const pointerDownRef = useRef<{ x: number; y: number; t: number } | null>(null);
 
   // DB-driven slides (fall back to static on error/empty)
   useEffect(() => {
@@ -534,300 +544,208 @@ function ShowcaseCarouselSection() {
     return () => { cancelled = true; };
   }, []);
 
-  // Track embla selection + total count (sync via helper to avoid
-  // synchronous setState in the effect body — embla is an external system)
-  useEffect(() => {
-    if (!api) return;
-    const sync = () => {
-      setCount(api.scrollSnapList().length);
-      setCurrent(api.selectedScrollSnap());
-    };
-    api.on('select', sync);
-    api.on('reInit', sync);
-    sync();
-    return () => { api.off('select', sync); api.off('reInit', sync); };
-  }, [api]);
+  const count = slides.length;
+  const goTo = useCallback((i: number) => {
+    setCurrent(((i % count) + count) % count);
+  }, [count]);
+  const next = useCallback(() => goTo(current + 1), [current, goTo]);
+  const prev = useCallback(() => goTo(current - 1), [current, goTo]);
 
-  // Auto-advance every 5.5s; pauses on hover/focus
+  // Auto-advance; pauses on hover/focus
   useEffect(() => {
-    if (!api || count <= 1) return;
-    const id = setInterval(() => { if (!pausedRef.current) api.scrollNext(); }, 5500);
+    if (count <= 1) return;
+    const id = setInterval(() => {
+      if (!pausedRef.current) setCurrent(c => (c + 1) % count);
+    }, SHOWCASE_AUTOPLAY_MS);
     return () => clearInterval(id);
-  }, [api, count]);
+  }, [count]);
 
-  const active = slides[current] ?? slides[0];
-  // Derived per-slide engagement (no effect needed — each slide reads its own entry)
-  const liked = active ? !!likedMap[active.id] : false;
-  const saved = active ? !!savedMap[active.id] : false;
-  const toggleLike = () => {
-    if (!active) return;
-    setLikedMap(m => ({ ...m, [active.id]: !m[active.id] }));
-  };
-  const toggleSave = () => {
-    if (!active) return;
-    setSavedMap(m => ({ ...m, [active.id]: !m[active.id] }));
-  };
-  const engagement = active ? (SHOWCASE_ENGAGEMENT[active.slug] ?? { likes: 1284, comments: 47, ago: '2 hours ago' }) : null;
-  const cta = active ? (active.cta_label && active.cta_href
-    ? { label: active.cta_label, href: active.cta_href }
-    : (SHOWCASE_CTA[active.slug] ?? { label: 'Book a demo', href: '#intake' })) : null;
-
-  // IG-web style tap-to-advance: left ~40% of the image = previous, right ~60% = next.
-  // Guarded against embla drags via a pointer-down threshold.
-  const onImagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    pointerDownRef.current = { x: e.clientX, y: e.clientY, t: Date.now() };
-  };
-  const onImageClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    const down = pointerDownRef.current;
-    pointerDownRef.current = null;
-    if (!down || !api) return;
-    const dx = Math.abs(e.clientX - down.x);
-    const dy = Math.abs(e.clientY - down.y);
-    const dt = Date.now() - down.t;
-    // If the pointer moved > 8px or held for > 600ms, treat as a drag, not a tap.
-    if (dx > 8 || dy > 8 || dt > 600) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    if (x < rect.width * 0.4) api.scrollPrev();
-    else api.scrollNext();
+  // Keyboard nav (Left/Right/Space) when the section is focused
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
+    else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); next(); }
   };
 
   return (
     <section
       id="showcase"
-      className="relative py-24 sm:py-32 px-4 sm:px-6 overflow-hidden gradient-navy"
+      className="relative w-full px-4 sm:px-6 py-6 sm:py-8"
       onMouseEnter={() => { pausedRef.current = true; }}
       onMouseLeave={() => { pausedRef.current = false; }}
       onFocus={() => { pausedRef.current = true; }}
       onBlur={() => { pausedRef.current = false; }}
     >
-      {/* Aurora mesh background */}
-      <div className="liquid-glass-aurora">
-        <div className="liquid-glass-aurora-blob liquid-glass-aurora-blob-gold" style={{ width: 520, height: 520, top: '-8%', right: '-4%' }} />
-        <div className="liquid-glass-aurora-blob liquid-glass-aurora-blob-navy" style={{ width: 480, height: 480, bottom: '-6%', left: '-4%' }} />
-        <div className="liquid-glass-aurora-blob liquid-glass-aurora-blob-teal" style={{ width: 360, height: 360, top: '40%', left: '45%' }} />
-      </div>
-      {/* Floating spatial orbs */}
-      <div className="spatial-orb spatial-orb-gold spatial-float-slow" style={{ width: 320, height: 320, top: '14%', right: '-6%' }} />
-      <div className="spatial-orb spatial-orb-navy spatial-float-delayed" style={{ width: 280, height: 280, bottom: '10%', left: '-4%' }} />
+      <div
+        className="relative w-full overflow-hidden rounded-3xl spatial-depth-3 max-w-7xl mx-auto"
+        style={{ aspectRatio: '1344 / 768' }}
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="Infinity Legal services highlights"
+        tabIndex={0}
+        onKeyDown={onKeyDown}
+      >
+        {/* ---- Slides (crossfade via opacity) ---- */}
+        {slides.map((slide, i) => {
+          const isActive = current === i;
+          const BadgeIcon = SHOWCASE_BADGE_ICONS[slide.badge_icon ?? ''] ?? Sparkles;
+          return (
+            <div
+              key={slide.id}
+              className="absolute inset-0"
+              aria-hidden={!isActive}
+              aria-roledescription="slide"
+              aria-label={`${i + 1} of ${count}: ${slide.title}${slide.title_highlight ? ' ' + slide.title_highlight : ''}`}
+              style={{
+                opacity: isActive ? 1 : 0,
+                transition: 'opacity 0.9s cubic-bezier(0.4, 0, 0.2, 1)',
+                pointerEvents: isActive ? 'auto' : 'none',
+                zIndex: isActive ? 2 : 1,
+              }}
+            >
+              {/* Ken Burns image */}
+              <div
+                className="absolute inset-0"
+                style={{
+                  transform: isActive ? 'scale(1.05)' : 'scale(1)',
+                  transition: `transform ${SHOWCASE_AUTOPLAY_MS}ms linear`,
+                }}
+              >
+                <Image
+                  src={slide.image_url}
+                  alt={slide.image_alt ?? `${slide.title} ${slide.title_highlight ?? ''}`}
+                  fill
+                  sizes="100vw"
+                  className="object-cover"
+                  priority={i === 0}
+                />
+              </div>
+              {/* Left-to-right dark gradient overlay */}
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(90deg, rgba(8,20,40,0.92) 0%, rgba(12,30,60,0.78) 38%, rgba(12,30,60,0.35) 70%, rgba(12,30,60,0.12) 100%)',
+                }}
+              />
+              {/* Bottom-up gradient overlay */}
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(0deg, rgba(8,20,40,0.55) 0%, rgba(8,20,40,0) 40%)',
+                }}
+              />
+              {/* Content */}
+              <div className="absolute inset-0 flex items-center">
+                <div className="px-6 sm:px-12 lg:px-16 max-w-2xl">
+                  {slide.badge && (
+                    <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 mb-5">
+                      <BadgeIcon className="w-3.5 h-3.5" style={{ color: '#c9a84c' }} />
+                      <span
+                        className="text-[10px] sm:text-[11px] font-bold tracking-[0.15em]"
+                        style={{ color: '#c9a84c' }}
+                      >
+                        {slide.badge}
+                      </span>
+                    </div>
+                  )}
+                  <h2 className="text-3xl sm:text-4xl lg:text-5xl xl:text-[3.4rem] font-bold tracking-tight text-white leading-[1.08]">
+                    {slide.title}
+                    {slide.title_highlight && (
+                      <>
+                        {' '}
+                        <span className="bg-gradient-to-r from-[#dfc475] via-[#c9a84c] to-[#a88832] bg-clip-text text-transparent">
+                          {slide.title_highlight}
+                        </span>
+                      </>
+                    )}
+                  </h2>
+                  <p className="mt-4 sm:mt-5 text-[13px] sm:text-[14px] lg:text-[15px] text-[#c7d4e8] leading-relaxed max-w-lg">
+                    {slide.subtitle}
+                  </p>
+                  {slide.cta_label && slide.cta_href && (
+                    <a
+                      href={slide.cta_href}
+                      className="mt-6 sm:mt-8 inline-flex items-center bg-gradient-to-br from-[#c9a84c] to-[#a88832] text-[#0c1e3c] hover:from-[#dfc475] hover:to-[#c9a84c] rounded-xl h-11 sm:h-12 px-5 sm:px-6 text-[13px] sm:text-[14px] font-bold spatial-depth-2 transition-all hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9a84c] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c1e3c]"
+                    >
+                      {slide.cta_label}
+                      <ArrowRight className="w-4 h-4 ml-2" aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
 
-      <div className="max-w-xl mx-auto relative">
-        {/* Heading */}
-        <div className="text-center mb-10">
-          <div className="inline-flex items-center gap-2 liquid-glass-dark px-3.5 py-1.5 rounded-full mb-5 spatial-depth-1">
-            <Sparkles className="w-3.5 h-3.5 text-[#c9a84c]" />
-            <span className="text-[11px] font-semibold tracking-[0.14em] text-white/80">FEATURED · @infinitylegal</span>
+        {/* ---- Top progress bar ---- */}
+        {count > 1 && (
+          <div className="absolute top-0 left-0 right-0 h-1 bg-white/10 z-20" aria-hidden="true">
+            <div
+              key={current}
+              className="h-full"
+              style={{
+                background: 'linear-gradient(90deg, rgb(201,168,76), rgb(223,196,117))',
+                animation: `showcase-progress ${SHOWCASE_AUTOPLAY_MS}ms linear forwards`,
+              }}
+            />
           </div>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white leading-[1.1]">
-            Step inside <span className="text-[#c9a84c]">Infinity Legal.</span>
-          </h2>
-          <p className="mt-5 text-[15px] text-white/60 max-w-xl mx-auto">
-            Swipe through the platform — from the attorney dashboard to the mobile app your clients carry every day.
-          </p>
-        </div>
+        )}
 
-        {/* Stories tray — IG-style circular jump-to-slide avatars */}
-        <div className="flex items-start justify-center gap-4 sm:gap-5 mb-6 overflow-x-auto custom-scrollbar pb-2 -mx-4 px-4">
-          {slides.map((slide, i) => {
-            const Icon = SHOWCASE_ICONS[slide.slug] ?? Smartphone;
-            const isActive = current === i;
-            return (
+        {/* ---- Prev / Next arrows ---- */}
+        {count > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={prev}
+              aria-label="Previous slide"
+              className="absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 z-10 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-white hover:bg-white/25 transition-all flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9a84c]"
+            >
+              <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={next}
+              aria-label="Next slide"
+              className="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-10 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-white hover:bg-white/25 transition-all flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9a84c]"
+            >
+              <ChevronRight className="w-5 h-5" aria-hidden="true" />
+            </button>
+          </>
+        )}
+      </div>
+
+      {/* ---- Counter + dots (below the carousel) ---- */}
+      {count > 1 && (
+        <div className="mt-5 flex items-center justify-center gap-4">
+          <span className="text-[11px] font-semibold text-[#7a8fb0] tabular-nums tracking-wide">
+            {String(current + 1).padStart(2, '0')}{' '}
+            <span className="text-[#c7d4e8]/40">/ {String(count).padStart(2, '0')}</span>
+          </span>
+          <div className="flex items-center gap-2" role="tablist" aria-label="Choose slide">
+            {slides.map((slide, i) => (
               <button
                 key={slide.id}
-                onClick={() => api?.scrollTo(i)}
-                aria-label={`Jump to ${slide.title}`}
-                aria-current={isActive}
-                className="group flex flex-col items-center gap-1.5 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9a84c] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c1e3c] rounded-full"
+                role="tab"
+                aria-selected={current === i}
+                aria-label={`Go to slide ${i + 1}: ${slide.title}`}
+                onClick={() => goTo(i)}
+                className="group relative p-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9a84c] rounded-full"
               >
                 <span
-                  className={`relative w-[60px] h-[60px] rounded-full p-[2.5px] transition-all duration-300 ${isActive
-                    ? 'bg-gradient-to-tr from-[#c9a84c] via-[#dfc475] to-[#a88832] spatial-depth-2'
-                    : 'bg-white/15 group-hover:bg-white/30'
-                  }`}
-                >
-                  <span className="block w-full h-full rounded-full bg-[#0c1e3c] p-[2px]">
-                    <span className="block w-full h-full rounded-full bg-gradient-to-br from-[#132d52] to-[#081428] flex items-center justify-center overflow-hidden">
-                      <Icon className="w-6 h-6 text-[#c9a84c]" />
-                    </span>
-                  </span>
-                </span>
-                <span className={`text-[10px] font-semibold tracking-tight ${isActive ? 'text-[#c9a84c]' : 'text-white/55 group-hover:text-white/80'}`}>
-                  {SHOWCASE_STORY_LABEL[slide.slug] ?? `Slide ${i + 1}`}
-                </span>
+                  className="block rounded-full transition-all duration-300"
+                  style={{
+                    width: current === i ? 28 : 8,
+                    height: 8,
+                    background: current === i ? 'rgb(201, 168, 76)' : 'rgba(255, 255, 255, 0.25)',
+                  }}
+                />
               </button>
-            );
-          })}
+            ))}
+          </div>
         </div>
-
-        {/* Instagram post card */}
-        <article className="liquid-glass-dark liquid-glass-sweep-host glass-hover spatial-depth-4 rounded-2xl overflow-hidden relative">
-          <span className="liquid-glass-sweep" aria-hidden="true" />
-
-          {/* Post header: avatar + handle + verified + location/Featured + Follow */}
-          <header className="flex items-center gap-3 px-4 py-3 relative z-[2]">
-            <div className="bento-icon bento-icon-dark !w-10 !h-10 !rounded-full flex-shrink-0 relative">
-              <Landmark className="w-5 h-5" />
-              <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#c9a84c] flex items-center justify-center ring-2 ring-[#0c1e3c]">
-                <Sparkles className="w-2.5 h-2.5 text-[#0c1e3c]" />
-              </span>
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[13px] font-bold text-white truncate">infinitylegal</span>
-                <Shield className="w-3.5 h-3.5 text-[#c9a84c] flex-shrink-0" aria-label="Verified" />
-              </div>
-              <span className="text-[10.5px] text-white/55 truncate block">Sandton, Johannesburg · Featured</span>
-            </div>
-            <button
-              onClick={() => setFollowing(v => !v)}
-              aria-pressed={following}
-              className={`flex-shrink-0 px-3.5 py-1.5 rounded-lg text-[11px] font-bold tracking-wide transition-all duration-200 hover:-translate-y-0.5 ${
-                following
-                  ? 'liquid-glass-dark text-white/80 ring-1 ring-white/15'
-                  : 'liquid-glass-gold text-[#0c1e3c] spatial-depth-1'
-              }`}
-            >
-              {following ? 'Following' : 'Follow'}
-            </button>
-          </header>
-
-          {/* Carousel image area — 4:5 IG-feed aspect, tap-to-advance, drag-aware */}
-          <div
-            className="relative bg-[#0c1e3c] group"
-            role="region"
-            aria-roledescription="carousel"
-            aria-label="Infinity Legal platform showcase"
-          >
-            <Carousel opts={{ align: 'center', loop: true, dragFree: false }} setApi={setApi} className="w-full">
-              <CarouselContent className="ml-0">
-                {slides.map((slide, i) => {
-                  const Icon = SHOWCASE_ICONS[slide.slug] ?? Smartphone;
-                  return (
-                    <CarouselItem key={slide.id} className="basis-full pl-0">
-                      <div
-                        className="relative aspect-[4/5] overflow-hidden bg-[#0c1e3c] cursor-pointer select-none"
-                        onPointerDown={onImagePointerDown}
-                        onClick={onImageClick}
-                        role="button"
-                        tabIndex={0}
-                        aria-label={`${slide.title} — tap left to go back, tap right to advance`}
-                        onKeyDown={(e) => {
-                          if (e.key === 'ArrowLeft') { e.preventDefault(); api?.scrollPrev(); }
-                          else if (e.key === 'ArrowRight') { e.preventDefault(); api?.scrollNext(); }
-                        }}
-                      >
-                        <Image
-                          src={slide.image_url}
-                          alt={`${slide.title} — ${slide.subtitle}`}
-                          fill
-                          sizes="(max-width: 640px) 100vw, 576px"
-                          className={`object-cover ${slide.image_type === 'portrait' ? 'object-center' : 'object-top'} transition-transform duration-700 ease-out group-hover:scale-[1.03]`}
-                          priority={i === 0}
-                        />
-                        {/* Top-right IG-style counter pill (1/5) */}
-                        <div className="absolute top-3 right-3 liquid-glass-dark px-2.5 py-1 rounded-full text-[11px] font-bold text-white font-mono spatial-depth-2 pointer-events-none">
-                          {i + 1}/{slides.length}
-                        </div>
-                        {/* Bottom gradient + slide caption overlay */}
-                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-4 pt-14 pointer-events-none">
-                          <div className="flex items-start gap-2.5">
-                            <div className="bento-icon !w-8 !h-8 !rounded-lg flex-shrink-0 !mt-0.5">
-                              <Icon className="w-4 h-4" />
-                            </div>
-                            <div className="min-w-0">
-                              <h3 className="text-[14px] font-bold text-white drop-shadow-md leading-tight">{slide.title}</h3>
-                              <p className="text-[11.5px] text-white/85 leading-snug line-clamp-2 drop-shadow">{slide.subtitle}</p>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </CarouselItem>
-                  );
-                })}
-              </CarouselContent>
-
-              {/* Hover chevrons (desktop only — IG-web style) */}
-              <CarouselPrevious className="left-2 sm:left-3 top-1/2 -translate-y-1/2 h-9 w-9 liquid-glass-dark border-0 text-white opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 spatial-depth-2 disabled:opacity-0 hover:-translate-y-1/2 hover:scale-105" aria-label="Previous slide" />
-              <CarouselNext className="right-2 sm:right-3 top-1/2 -translate-y-1/2 h-9 w-9 liquid-glass-dark border-0 text-white opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 spatial-depth-2 disabled:opacity-0 hover:-translate-y-1/2 hover:scale-105" aria-label="Next slide" />
-            </Carousel>
-
-            {/* IG-style dots inside the image, bottom-center (overlaid above the caption gradient) */}
-            {count > 1 && (
-              <div className="absolute bottom-[68px] left-1/2 -translate-x-1/2 flex gap-1.5 z-[3]" role="tablist" aria-label="Showcase slides">
-                {Array.from({ length: count }).map((_, i) => (
-                  <button
-                    key={i}
-                    onClick={(e) => { e.stopPropagation(); api?.scrollTo(i); }}
-                    aria-label={`Go to slide ${i + 1}`}
-                    aria-current={current === i}
-                    className={`rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9a84c] focus-visible:ring-offset-1 focus-visible:ring-offset-[#0c1e3c] ${
-                      current === i ? 'w-1.5 h-1.5 bg-[#c9a84c] scale-125' : 'w-1.5 h-1.5 bg-white/70 hover:bg-white'
-                    }`}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Action row — Like / Comment / Share / Save (44px min touch targets) */}
-          <div className="flex items-center gap-4 px-4 pt-3 pb-1 relative z-[2]">
-            <button
-              onClick={toggleLike}
-              aria-label={liked ? 'Unlike' : 'Like'}
-              aria-pressed={liked}
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:scale-110 active:scale-95 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9a84c] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c1e3c] rounded-full"
-            >
-              <Heart className={`w-[26px] h-[26px] transition-colors ${liked ? 'fill-[#c9a84c] text-[#c9a84c]' : 'text-white'}`} />
-            </button>
-            <button
-              aria-label="Comment"
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:scale-110 active:scale-95 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9a84c] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c1e3c] rounded-full"
-            >
-              <MessageCircle className="w-[26px] h-[26px] text-white" />
-            </button>
-            <button
-              aria-label="Share"
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:scale-110 active:scale-95 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9a84c] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c1e3c] rounded-full"
-            >
-              <Send className="w-[26px] h-[26px] text-white" />
-            </button>
-            <button
-              onClick={toggleSave}
-              aria-label={saved ? 'Unsave' : 'Save'}
-              aria-pressed={saved}
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center ml-auto hover:scale-110 active:scale-95 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9a84c] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c1e3c] rounded-full"
-            >
-              <Bookmark className={`w-[26px] h-[26px] transition-colors ${saved ? 'fill-[#c9a84c] text-[#c9a84c]' : 'text-white'}`} />
-            </button>
-          </div>
-
-          {/* Likes + caption + comments teaser */}
-          <div className="px-4 pb-3 pt-1 relative z-[2]">
-            <p className="text-[13px] font-bold text-white">
-              {(engagement ? engagement.likes + (liked ? 1 : 0) : 0).toLocaleString()} likes
-            </p>
-            <p className="text-[12.5px] text-white/90 mt-1 leading-snug">
-              <span className="font-bold text-white">infinitylegal</span>{' '}
-              {active?.title} — {active?.subtitle}
-            </p>
-            <p className="text-[11.5px] text-white/45 mt-1.5">View all {engagement?.comments ?? 47} comments</p>
-            <p className="text-[9.5px] text-white/35 mt-1 uppercase tracking-wider">{engagement?.ago ?? '2 hours ago'}</p>
-          </div>
-
-          {/* Marketing CTA bar */}
-          {cta && (
-            <div className="px-4 pb-4 pt-1 relative z-[2]">
-              <a
-                href={cta.href}
-                className="group/cta flex items-center justify-center gap-2 w-full liquid-glass-gold px-4 py-3 rounded-xl text-[13px] font-bold text-[#0c1e3c] hover:-translate-y-0.5 transition-transform spatial-depth-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9a84c] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c1e3c]"
-              >
-                {cta.label}
-                <ArrowRight className="w-4 h-4 transition-transform group-hover/cta:translate-x-1" />
-              </a>
-            </div>
-          )}
-        </article>
-      </div>
+      )}
     </section>
   );
 }

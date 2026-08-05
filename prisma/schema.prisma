@@ -1342,19 +1342,27 @@ model LegalArticle {
 // SHOWCASE SLIDE (landing-page product carousel)
 // ------------------------------------
 model ShowcaseSlide {
-  id          String   @id @default(uuid())
-  slug        String   @unique
-  title       String
-  subtitle    String
-  image_url   String
+  id              String   @id @default(uuid())
+  slug            String   @unique
+  title           String
+  /// Gold-gradient highlight portion appended to `title` (rendered as a gradient span)
+  title_highlight String?
+  subtitle        String
+  /// Small uppercase chip above the title (e.g. "EXPERT LEGAL REPRESENTATION")
+  badge           String?
+  /// Lucide icon name for the badge (shield | sparkles | zap | gavel | ...). Defaults to "sparkles".
+  badge_icon      String?
+  image_url       String
+  /// Accessibility alt text for the slide background image
+  image_alt       String?
   /// CHECK: portrait | landscape
-  image_type  String   @default("landscape")
-  cta_label   String?
-  cta_href    String?
-  sort_order  Int      @default(0)
-  is_active   Boolean  @default(true)
-  created_at  DateTime @default(now())
-  updated_at  DateTime @updatedAt
+  image_type      String   @default("landscape")
+  cta_label       String?
+  cta_href        String?
+  sort_order      Int      @default(0)
+  is_active       Boolean  @default(true)
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
 
   @@index([is_active, sort_order])
 }

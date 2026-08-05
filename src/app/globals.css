@@ -1537,6 +1537,12 @@
 }
 .spatial-pop { animation: spatial-pop 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 
+/* ---- Showcase hero carousel: progress-bar animation ---- */
+@keyframes showcase-progress {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+
 /* ---- Spatial sheen (liquid light sweep on bento cells) ---- */
 .spatial-sheen {
   position: relative;

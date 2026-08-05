@@ -3273,3 +3273,58 @@ Stage Summary:
 - All interactions verified working: Like, Save, Follow, Stories nav, dot nav, tap-to-advance, keyboard arrows, per-slide state isolation + persistence, auto-advance with pause-on-hover
 - Responsive (desktop + mobile), 44px touch targets, no console/page errors, lint clean
 - The seeded campaign images (marketing photos with text overlays) reinforce the authentic Instagram marketing-post feel
+
+---
+Task ID: 8
+Agent: Main Agent
+Task: Replace IG-style carousel with the exact hero carousel from infinitylegal.org; update schema
+
+Work Log:
+- Fetched the live site (https://infinitylegal.org/) via z-ai page_reader CLI and extracted the complete carousel structure: a full-bleed hero carousel with 3 crossfading slides (slide-1-attorney / slide-2-technology / slide-3-clients), 1344×768 aspect ratio, Ken Burns image effect, two gradient overlays (left-to-right dark + bottom-up), per-slide badge + title-with-gold-highlight + subtitle + CTA, top progress bar, counter "01 / 03" + pill dots + prev/next chevron arrows
+- Extracted exact slide content from the live HTML:
+  * Slide 1 (attorney): badge "EXPERT LEGAL REPRESENTATION" (Shield icon), title "South Africa's trusted" + highlight "legal advisors", subtitle "From CCMA referrals to civil litigation and conveyancing — our legal advisors fight for your rights with precision and care.", CTA "Get a Free AI Intake" → #intake
+  * Slide 2 (technology): badge "AI-POWERED PLATFORM" (Sparkles icon), title "Your case, analysed" + highlight "in seconds", subtitle "Our AI assistant reviews your matter, drafts documents, and gives your legal team the context they need — 24/7, POPIA-compliant.", CTA "Ask Infinity AI" → #ask-ai
+  * Slide 3 (clients): badge "RESULTS THAT MATTER" (Zap icon), title "Real outcomes for" + highlight "real people", subtitle "Transparent pricing from R99/month. No hidden fees. Cancel anytime. Justice shouldn't be a luxury — we make it accessible.", CTA "View Pricing" → #pricing
+- Downloaded the 3 carousel images from the live site into public/images/carousel/ (slide-1-attorney.png, slide-2-technology.png, slide-3-clients.png — all 1344×768)
+- Updated Prisma schema (prisma/schema.prisma, ShowcaseSlide model) — added 4 new fields:
+  * title_highlight String? — gold-gradient highlight portion appended to title
+  * badge String? — small uppercase chip text above the title
+  * badge_icon String? — lucide icon name for the badge (shield | sparkles | zap)
+  * image_alt String? — accessibility alt text for the slide background image
+- Updated src/app/api/showcase-slides/route.ts — added the 4 new fields to the Prisma `select` clause
+- Rewrote scripts/seed-showcase-slides.ts — replaced the 5 old IG-style slides with the 3 live hero slides (attorney/technology/clients) with all new fields populated; also deactivates stale slides not in the seed list (preserves admin edits without orphaning old rows)
+- Ran `bun run db:push` (schema synced + Prisma client regenerated) and `bunx tsx scripts/seed-showcase-slides.ts` (3 created, 5 stale deactivated)
+- Diagnosed + fixed a dev-server issue: after the schema change, the Turbopack-cached `@prisma/client` was stale, causing the server to crash when compiling API routes that used the new fields. Fixed by restarting the dev server (so Turbopack picks up the regenerated `@prisma/client`). Also discovered the background process (`nohup setsid ... &`) was being killed after ~12s; fixed by using a subshell detach `(setsid bun run dev &)` which survives
+- Completely rewrote ShowcaseCarouselSection in src/components/LandingPage.tsx (was ~330 lines of IG-post carousel, now ~230 lines of hero carousel). Key changes:
+  * Removed all Instagram-specific code: Stories tray, post card header (avatar/handle/verified/Follow), 4:5 image carousel, action row (Like/Comment/Share/Save), likes/caption/comments block, per-slide engagement maps, embla Carousel integration
+  * Removed unused imports: Heart, MessageCircle, Bookmark (lucide); Carousel, CarouselContent, CarouselItem, CarouselPrevious, CarouselNext, CarouselApi (shadcn)
+  * Added imports: ChevronLeft, ChevronRight (lucide) for the prev/next arrows
+  * New hero carousel: `<section id="showcase">` with a `relative w-full overflow-hidden rounded-3xl spatial-depth-3` container at `aspect-ratio: 1344 / 768` (exact live-site aspect ratio)
+  * Slides: absolutely positioned, crossfade via opacity (0.9s cubic-bezier(0.4,0,0.2,1)), z-index 2 for active / 1 for inactive, pointer-events toggled
+  * Ken Burns: active slide's image wrapper scales from 1.0 → 1.05 over the 6s autoplay duration (subtle zoom)
+  * Gradient overlays: exact live-site values — left-to-right `linear-gradient(90deg, rgba(8,20,40,0.92) 0%, rgba(12,30,60,0.78) 38%, rgba(12,30,60,0.35) 70%, rgba(12,30,60,0.12) 100%)` + bottom-up `linear-gradient(0deg, rgba(8,20,40,0.55) 0%, rgba(8,20,40,0) 40%)`
+  * Content: `absolute inset-0 flex items-center` with `px-6 sm:px-12 lg:px-16 max-w-2xl` — badge chip (bg-white/10 backdrop-blur-md border border-white/20, gold icon + gold uppercase tracked text), h2 (text-3xl→xl:text-[3.4rem] with gold gradient span for title_highlight), p subtitle (text-[#c7d4e8] max-w-lg), gold gradient CTA button (bg-gradient-to-br from-[#c9a84c] to-[#a88832] with ArrowRight)
+  * Top progress bar: `absolute top-0 left-0 right-0 h-1 bg-white/10 z-20` with inner gold-gradient div animated via CSS `@keyframes showcase-progress` (0%→100% width over 6s, keyed to `current` so it restarts on each slide)
+  * Prev/Next arrows: `absolute left-3/right-3 top-1/2` with `w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/10 backdrop-blur-md border border-white/20` + ChevronLeft/ChevronRight icons
+  * Counter + dots (below the carousel): "01 / 03" tabular-nums counter + pill dots (active = 28×8px gold, inactive = 8×8px white/25) with role=tablist
+  * Auto-advance: 6s interval, pause-on-hover/focus (pausedRef), keyboard nav (ArrowLeft/ArrowRight/Space/Enter)
+  * DB-driven: fetches /api/showcase-slides on mount, falls back to SHOWCASE_FALLBACK (which now matches the 3 live slides exactly) on error/empty
+- Added `@keyframes showcase-progress` to src/app/globals.css (from { width: 0% } to { width: 100% })
+- Lint clean (bun run lint passes with no errors or warnings)
+- Agent Browser verification (desktop 1440×900 + mobile 390×844):
+  * DOM inspection confirmed ALL hero-carousel elements: section with aria-roledescription="carousel" aria-label="Infinity Legal services highlights" tabindex="0", container at aspect-ratio "1344 / 768", 3 slides with exact aria-labels ("1 of 3: South Africa's trusted legal advisors" etc.), active slide opacity=1 z-index=2, badge "EXPERT LEGAL REPRESENTATION", title "South Africa's trusted legal advisors" with highlight span "legal advisors", subtitle, CTA "Get a Free AI Intake" → #intake, progress bar exists, prev/next buttons exist, counter "01 / 03", 3 dots with active="Go to slide 1: South Africa's trusted"
+  * Next button click (ref @e39): advanced slide 1→2 ("Your case, analysed in seconds", CTA "Ask Infinity AI", counter "02 / 03") ✓
+  * Dot 3 click (ref @e42): advanced to slide 3 ("Real outcomes for real people", CTA "View Pricing" → #pricing, counter "03 / 03") ✓
+  * Pause-on-hover: hovered the carousel region for 3s — stayed on slide 3 (no auto-advance) ✓
+  * Auto-advance: moved mouse away, waited 7s — auto-advanced from slide 3 → slide 1 (wrapped around) ✓
+  * Mobile: container 358px wide (full width minus 32px padding), 205px tall (1344/768 ratio maintained), counter + 3 dots visible, footer is last element (footerBottom 12055 === docHeight 12055 — sticky-footer behavior correct) ✓
+  * No console errors, no page errors (only pre-existing GSAP warnings + Next.js Image LCP hint — neither introduced by this change)
+- VLM (z-ai vision) visual confirmation: confirmed large rounded image carousel, badge with icon + uppercase gold text, white headline with gold-gradient portion, subtitle paragraph, gold gradient CTA button with arrow, circular prev/next arrow buttons, counter + pill dots. Described as "highly professional and polished... premium, trustworthy aesthetic"
+
+Stage Summary:
+- Replaced the Instagram-style marketing carousel (Task 7) with an exact replica of the live infinitylegal.org hero carousel
+- Updated the ShowcaseSlide Prisma schema with 4 new fields (title_highlight, badge, badge_icon, image_alt) to support the hero carousel's per-slide content (badge chip, gold-gradient title highlight, accessible image alt text)
+- Updated the API route to return the new fields, rewrote the seed script with the 3 live slides, pushed the schema, and re-seeded (3 created, 5 stale deactivated)
+- The carousel matches the live site exactly: 3 crossfading full-bleed slides (attorney/technology/clients), Ken Burns zoom, dual gradient overlays, badge + title-highlight + subtitle + CTA per slide, top progress bar, counter "01 / 03" + pill dots + prev/next chevron arrows, 6s auto-advance with pause-on-hover/focus, keyboard nav
+- All 3 carousel images downloaded from the live site into public/images/carousel/
+- Lint clean, no console errors, responsive (desktop + mobile), sticky footer verified

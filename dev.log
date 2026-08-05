@@ -1,159 +1,35 @@
 $ next dev -p 3000
 ▲ Next.js 16.1.3 (Turbopack)
 - Local:         http://localhost:3000
-- Network:       http://21.0.17.204:3000
+- Network:       http://21.0.22.179:3000
 - Environments: .env
 - Experiments (use with caution):
   · clientTraceMetadata
 
 ✓ Starting...
-✓ Ready in 1432ms
+✓ Ready in 2s
 ○ Compiling / ...
- GET / 200 in 6.5s (compile: 6.0s, proxy.ts: 156ms, render: 372ms)
- GET / 200 in 48ms (compile: 3ms, proxy.ts: 4ms, render: 41ms)
- GET /api/health 200 in 772ms (compile: 673ms, proxy.ts: 3ms, render: 96ms)
- GET /api/pricing 200 in 138ms (compile: 128ms, proxy.ts: 3ms, render: 7ms)
- GET /api/articles?limit=6 200 in 115ms (compile: 103ms, proxy.ts: 4ms, render: 7ms)
- GET /api/auth/profile 401 in 135ms (compile: 127ms, proxy.ts: 4ms, render: 4ms)
- GET /api/health 200 in 9ms (compile: 1828µs, proxy.ts: 3ms, render: 4ms)
- GET /api/pricing 200 in 9ms (compile: 1815µs, proxy.ts: 3ms, render: 4ms)
- GET /api/auth/profile 401 in 11ms (compile: 3ms, proxy.ts: 3ms, render: 4ms)
- GET /api/pricing 200 in 11ms (compile: 2ms, proxy.ts: 3ms, render: 5ms)
- GET /api/articles?limit=6 200 in 9ms (compile: 2ms, proxy.ts: 2ms, render: 5ms)
- GET /api/pricing 200 in 19ms (compile: 5ms, proxy.ts: 6ms, render: 8ms)
- GET /api/articles?limit=6 200 in 18ms (compile: 7ms, proxy.ts: 6ms, render: 6ms)
- GET / 200 in 214ms (compile: 9ms, proxy.ts: 6ms, render: 199ms)
- GET /api/auth/profile 401 in 34ms (compile: 6ms, proxy.ts: 22ms, render: 6ms)
- GET /api/pricing 200 in 49ms (compile: 17ms, proxy.ts: 22ms, render: 10ms)
- GET /api/articles?limit=6 200 in 46ms (compile: 16ms, proxy.ts: 8ms, render: 22ms)
- GET /api/pricing 200 in 93ms (compile: 13ms, proxy.ts: 73ms, render: 8ms)
- GET /api/articles?limit=6 200 in 49ms (compile: 33ms, proxy.ts: 9ms, render: 7ms)
- GET / 200 in 60ms (compile: 3ms, proxy.ts: 4ms, render: 52ms)
- GET / 200 in 55ms (compile: 3ms, proxy.ts: 4ms, render: 48ms)
- GET / 200 in 105ms (compile: 3ms, proxy.ts: 5ms, render: 97ms)
- GET /api/auth/profile 401 in 18ms (compile: 3ms, proxy.ts: 9ms, render: 5ms)
- GET /api/pricing 200 in 42ms (compile: 16ms, proxy.ts: 14ms, render: 12ms)
- GET /api/articles?limit=6 200 in 47ms (compile: 23ms, proxy.ts: 15ms, render: 10ms)
- GET /api/pricing 200 in 36ms (compile: 9ms, proxy.ts: 16ms, render: 12ms)
- GET /api/articles?limit=6 200 in 79ms (compile: 18ms, proxy.ts: 17ms, render: 45ms)
- GET / 200 in 70ms (compile: 4ms, proxy.ts: 4ms, render: 62ms)
- GET /api/auth/profile 401 in 37ms (compile: 7ms, proxy.ts: 3ms, render: 27ms)
- GET /api/pricing 200 in 53ms (compile: 6ms, proxy.ts: 6ms, render: 42ms)
- GET /api/articles?limit=6 200 in 86ms (compile: 19ms, proxy.ts: 48ms, render: 20ms)
- GET /api/pricing 200 in 89ms (compile: 21ms, proxy.ts: 48ms, render: 19ms)
- GET /api/articles?limit=6 200 in 91ms (compile: 21ms, proxy.ts: 50ms, render: 21ms)
-✓ Compiled in 1267ms
-✓ Compiled in 485ms
- GET / 200 in 835ms (compile: 124ms, proxy.ts: 8ms, render: 703ms)
- GET /api/auth/profile 401 in 12ms (compile: 4ms, proxy.ts: 4ms, render: 5ms)
- GET /api/pricing 200 in 41ms (compile: 14ms, proxy.ts: 20ms, render: 6ms)
- GET /api/articles?limit=6 200 in 35ms (compile: 6ms, proxy.ts: 16ms, render: 14ms)
- GET /api/pricing 200 in 37ms (compile: 10ms, proxy.ts: 16ms, render: 12ms)
- GET /api/articles?limit=6 200 in 89ms (compile: 12ms, proxy.ts: 16ms, render: 61ms)
- GET / 200 in 65ms (compile: 4ms, proxy.ts: 5ms, render: 56ms)
- GET /api/auth/profile 401 in 19ms (compile: 4ms, proxy.ts: 9ms, render: 5ms)
- GET /api/pricing 200 in 37ms (compile: 4ms, proxy.ts: 8ms, render: 25ms)
- GET /api/articles?limit=6 200 in 41ms (compile: 10ms, proxy.ts: 8ms, render: 22ms)
- GET /api/pricing 200 in 71ms (compile: 15ms, proxy.ts: 39ms, render: 17ms)
- GET /api/articles?limit=6 200 in 71ms (compile: 12ms, proxy.ts: 42ms, render: 17ms)
- GET / 200 in 54ms (compile: 4ms, proxy.ts: 4ms, render: 46ms)
-$ next dev -p 3000
-▲ Next.js 16.1.3 (Turbopack)
-- Local:         http://localhost:3000
-- Network:       http://21.0.1.23:3000
-- Environments: .env
-- Experiments (use with caution):
-  · clientTraceMetadata
-
-✓ Starting...
-Attention: Next.js now collects completely anonymous telemetry regarding usage.
-This information is used to shape Next.js' roadmap and prioritize features.
-You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
-https://nextjs.org/telemetry
-
-$ next dev -p 3000
-▲ Next.js 16.1.3 (Turbopack)
-- Local:         http://localhost:3000
-- Network:       http://21.0.1.23:3000
-- Environments: .env
-- Experiments (use with caution):
-  · clientTraceMetadata
-
-✓ Starting...
-○ Compiling instrumentation Node.js ...
-✓ Ready in 6.2s
+ GET / 200 in 8.7s (compile: 7.9s, proxy.ts: 132ms, render: 666ms)
 [db.ts] evaluated {
   cachedIsStale: true,
-  currentSchemaMtime: 1785920915678.1082,
-  cachedMtime: 1785920915678.1082,
+  currentSchemaMtime: 1785929002264.188,
+  cachedMtime: 1785929002264.188,
   hasShowcaseSlide: true,
   hasLegalArticle: true,
   dbKeys: []
 }
- GET /api/health 200 in 851ms (compile: 644ms, proxy.ts: 174ms, render: 33ms)
- GET /api/showcase-slides 200 in 133ms (compile: 123ms, proxy.ts: 3ms, render: 7ms)
-○ Compiling / ...
- GET / 200 in 10.8s (compile: 10.3s, proxy.ts: 4ms, render: 463ms)
- GET /api/auth/profile 401 in 170ms (compile: 157ms, proxy.ts: 6ms, render: 8ms)
- GET /api/pricing 200 in 307ms (compile: 289ms, proxy.ts: 7ms, render: 12ms)
- GET /api/articles?limit=6 200 in 154ms (compile: 136ms, proxy.ts: 6ms, render: 12ms)
- GET /api/pricing 200 in 18ms (compile: 3ms, proxy.ts: 10ms, render: 5ms)
- GET /api/articles?limit=6 200 in 14ms (compile: 3ms, proxy.ts: 4ms, render: 7ms)
-✓ Compiled in 935ms
- GET / 200 in 95ms (compile: 54ms, proxy.ts: 9ms, render: 32ms)
- GET /api/showcase-slides 200 in 22ms (compile: 7ms, proxy.ts: 9ms, render: 6ms)
-✓ Compiled in 294ms
-✓ Compiled in 197ms
-✓ Compiled in 415ms
-✓ Compiled in 196ms
-✓ Compiled in 245ms
- GET /api/health 200 in 12ms (compile: 3ms, proxy.ts: 3ms, render: 6ms)
- GET / 200 in 557ms (compile: 102ms, proxy.ts: 4ms, render: 450ms)
- GET /api/auth/profile 401 in 47ms (compile: 8ms, proxy.ts: 30ms, render: 9ms)
- GET /api/showcase-slides 200 in 68ms (compile: 20ms, proxy.ts: 16ms, render: 32ms)
- GET /api/pricing 200 in 91ms (compile: 22ms, proxy.ts: 14ms, render: 56ms)
- GET /api/articles?limit=6 200 in 95ms (compile: 40ms, proxy.ts: 14ms, render: 41ms)
- GET /api/showcase-slides 200 in 56ms (compile: 10ms, proxy.ts: 32ms, render: 14ms)
- GET /api/pricing 200 in 84ms (compile: 10ms, proxy.ts: 17ms, render: 57ms)
- GET /api/articles?limit=6 200 in 87ms (compile: 14ms, proxy.ts: 15ms, render: 58ms)
- GET / 200 in 431ms (compile: 4ms, proxy.ts: 5ms, render: 423ms)
- GET /api/auth/profile 401 in 68ms (compile: 47ms, proxy.ts: 9ms, render: 12ms)
- GET /api/showcase-slides 200 in 25ms (compile: 6ms, proxy.ts: 4ms, render: 14ms)
- GET /api/pricing 200 in 81ms (compile: 45ms, proxy.ts: 15ms, render: 21ms)
- GET /api/articles?limit=6 200 in 98ms (compile: 64ms, proxy.ts: 18ms, render: 16ms)
- GET /api/showcase-slides 200 in 147ms (compile: 30ms, proxy.ts: 56ms, render: 61ms)
- GET /api/pricing 200 in 148ms (compile: 38ms, proxy.ts: 58ms, render: 52ms)
- GET /api/articles?limit=6 200 in 150ms (compile: 77ms, proxy.ts: 59ms, render: 14ms)
- GET / 200 in 296ms (compile: 13ms, proxy.ts: 12ms, render: 270ms)
- GET /api/auth/profile 401 in 20ms (compile: 6ms, proxy.ts: 3ms, render: 11ms)
- GET /api/showcase-slides 200 in 98ms (compile: 48ms, proxy.ts: 28ms, render: 21ms)
- GET /api/pricing 200 in 143ms (compile: 38ms, proxy.ts: 48ms, render: 57ms)
- GET /api/articles?limit=6 200 in 140ms (compile: 43ms, proxy.ts: 46ms, render: 51ms)
- GET /api/showcase-slides 200 in 137ms (compile: 55ms, proxy.ts: 43ms, render: 39ms)
- GET /api/pricing 200 in 137ms (compile: 57ms, proxy.ts: 43ms, render: 37ms)
- GET /api/articles?limit=6 200 in 142ms (compile: 61ms, proxy.ts: 43ms, render: 38ms)
- GET /api/health 200 in 13ms (compile: 3ms, proxy.ts: 4ms, render: 6ms)
- GET / 200 in 54ms (compile: 2ms, proxy.ts: 3ms, render: 49ms)
- GET / 200 in 61ms (compile: 7ms, proxy.ts: 4ms, render: 50ms)
- GET / 200 in 57ms (compile: 3ms, proxy.ts: 4ms, render: 49ms)
- GET / 200 in 46ms (compile: 3ms, proxy.ts: 4ms, render: 40ms)
- GET / 200 in 555ms (compile: 123ms, proxy.ts: 9ms, render: 423ms)
- GET / 200 in 649ms (compile: 413ms, proxy.ts: 8ms, render: 228ms)
- GET /api/auth/profile 401 in 17ms (compile: 6ms, proxy.ts: 3ms, render: 8ms)
- GET /api/showcase-slides 200 in 58ms (compile: 9ms, proxy.ts: 18ms, render: 30ms)
- GET /api/pricing 200 in 105ms (compile: 22ms, proxy.ts: 74ms, render: 9ms)
- GET /api/articles?limit=6 200 in 51ms (compile: 24ms, proxy.ts: 17ms, render: 10ms)
- GET /api/showcase-slides 200 in 52ms (compile: 20ms, proxy.ts: 25ms, render: 7ms)
- GET /api/pricing 200 in 83ms (compile: 8ms, proxy.ts: 59ms, render: 17ms)
- GET /api/articles?limit=6 200 in 81ms (compile: 20ms, proxy.ts: 52ms, render: 9ms)
-✓ Compiled in 572ms
- GET / 200 in 616ms (compile: 137ms, proxy.ts: 8ms, render: 470ms)
- GET /api/auth/profile 401 in 15ms (compile: 5ms, proxy.ts: 4ms, render: 5ms)
- GET /api/showcase-slides 200 in 193ms (compile: 73ms, proxy.ts: 32ms, render: 87ms)
- GET /api/pricing 200 in 206ms (compile: 126ms, proxy.ts: 36ms, render: 44ms)
- GET /api/articles?limit=6 200 in 260ms (compile: 182ms, proxy.ts: 57ms, render: 22ms)
- GET /api/showcase-slides 200 in 211ms (compile: 70ms, proxy.ts: 127ms, render: 14ms)
- GET /api/pricing 200 in 211ms (compile: 70ms, proxy.ts: 127ms, render: 14ms)
- GET /api/articles?limit=6 200 in 184ms (compile: 22ms, proxy.ts: 148ms, render: 13ms)
- GET / 200 in 59ms (compile: 5ms, proxy.ts: 3ms, render: 51ms)
- GET / 200 in 52ms (compile: 3ms, proxy.ts: 3ms, render: 46ms)
+ GET /api/auth/profile 401 in 1197ms (compile: 1178ms, proxy.ts: 7ms, render: 12ms)
+ GET /api/showcase-slides 200 in 686ms (compile: 506ms, proxy.ts: 5ms, render: 174ms)
+ GET /api/pricing 200 in 688ms (compile: 579ms, proxy.ts: 22ms, render: 87ms)
+ GET /api/articles?limit=6 200 in 685ms (compile: 634ms, proxy.ts: 22ms, render: 29ms)
+ GET /api/showcase-slides 200 in 76ms (compile: 13ms, proxy.ts: 13ms, render: 50ms)
+ GET /api/pricing 200 in 79ms (compile: 53ms, proxy.ts: 14ms, render: 11ms)
+ GET /api/articles?limit=6 200 in 81ms (compile: 60ms, proxy.ts: 15ms, render: 6ms)
+ GET / 200 in 341ms (compile: 14ms, proxy.ts: 5ms, render: 322ms)
+ GET /api/auth/profile 401 in 23ms (compile: 3ms, proxy.ts: 8ms, render: 12ms)
+ GET /api/showcase-slides 200 in 63ms (compile: 16ms, proxy.ts: 20ms, render: 27ms)
+ GET /api/pricing 200 in 144ms (compile: 28ms, proxy.ts: 70ms, render: 46ms)
+ GET /api/articles?limit=6 200 in 149ms (compile: 22ms, proxy.ts: 80ms, render: 47ms)
+ GET /api/showcase-slides 200 in 155ms (compile: 43ms, proxy.ts: 80ms, render: 33ms)
+ GET /api/pricing 200 in 160ms (compile: 44ms, proxy.ts: 81ms, render: 35ms)
+ GET /api/articles?limit=6 200 in 171ms (compile: 46ms, proxy.ts: 82ms, render: 44ms)
