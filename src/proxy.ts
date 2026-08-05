@@ -40,6 +40,7 @@ const PUBLIC_API_ROUTES = [
   '/api/ai/chat',           // Public AI chat (rate-limited for anonymous users)
   '/api/articles',          // Public legal articles
   '/api/holidays',          // Public holiday utility
+  '/api/showcase-slides',   // Public landing-page showcase carousel
 ];
 
 // Allowed origin for CORS

@@ -3147,3 +3147,74 @@ Stage Summary:
 - Built the missing product showcase carousel on the landing page (homepage) using the 5 orphaned campaign images (dashboard.svg + app-1..4.png)
 - Visible at /#showcase on ALL screen sizes (mobile + desktop), auto-rotating with pause-on-hover, full prev/next + dot navigation, loop enabled
 - This was the carousel the user was looking for — it now appears prominently on the homepage between the Platform bento grid and the AI intake section
+
+
+---
+Task ID: 6-b
+Agent: Docs Agent
+Task: Update PRD + TRD with liquid-glass/bento/spatial design language, showcase carousel, redesigned pricing, ShowcaseSlide model + API
+
+Work Log:
+- Read prior worklog entries (SANDBOX-FIX, CAROUSEL-FIX, CAROUSEL-SHOWCASE) for context on the showcase carousel build
+- Read `src/app/globals.css` (1,597 lines) as the design-system source of truth — extracted exact class vocabulary for the three pillars: Liquid Glass (`.liquid-glass*`, `.glass-hover`, `.liquid-glass-aurora*`, `.liquid-glass-sweep*`, `.liquid-glass-btn-*`, etc.), Bento Grid (`.bento-grid`, `.bento-sm/md/lg/xl/full`, `.bento-tall/tall3`, `.bento-cell`, `.bento-orb-*`, `.bento-sparkle`, `.bento-chip*`, `.bento-icon*`), Spatial UI (`.spatial-depth-1..4/-glow`, `.spatial-float*`, `.spatial-scene`, `.spatial-3d`, `.spatial-tilt`, `.spatial-light`, `.spatial-orb*`, `.spatial-glass*`, `.spatial-bento`, `.spatial-sheen`, `.spatial-rise/-pop`, `.spatial-nav`, `.spatial-divider`, `.gradient-navy`, `.divider-gold`)
+- Verified brand palette tokens: navy `#0c1e3c`, navy-light `#132d52`, navy-dark `#081428`, gold `#c9a84c`, gold-light `#dfc475`, gold-dark `#a88832`
+- Read `src/components/LandingPage.tsx` — confirmed `ShowcaseCarouselSection` (5 hardcoded slides using `/images/campaign/*` orphaned assets, shadcn Carousel + embla, 4.5s auto-rotate, pause-on-hover via `pausedRef`, gold dot indicators with `role="tablist"` + `aria-current`, navy gradient backdrop with gold ambient orbs) and `PricingSection` (bento-grid of `bento-cell` + `spatial-bento` cards, popular plan = `bento-lg bento-tall spatial-sheen spatial-depth-glow ring-2 ring-[#c9a84c]/30` + "MOST POPULAR" gold pill, monthly/annual billing toggle in `spatial-glass` pill, annual = -15%, `spatial-rise` staggered entrance, `spatial-orb-gold` ambient glow)
+- Confirmed `prisma/schema.prisma` has `ShowcaseSlide` model at lines 1344-1360 (Section 11 — Showcase / Marketing Content) with all fields: id, slug (unique), title, subtitle, image_url, image_type (default "landscape"), cta_label?, cta_href?, sort_order (default 0), is_active (default true), created_at, updated_at, `@@index([is_active, sort_order])`
+- Confirmed `src/app/api/showcase-slides/route.ts` exists — `GET /api/showcase-slides` returns `{ success: true, data: ShowcaseSlide[] }` of active slides ordered by `sort_order` asc then `created_at` asc, `export const dynamic = 'force-dynamic'`, no auth (public)
+- Confirmed `src/proxy.ts` `PUBLIC_API_ROUTES` includes `/api/showcase-slides` (added by 6-a)
+- PRD edits:
+  * Added new §1.5 Design Language subsection (after §1.4 Target Market) — three-pillar table (Liquid Glass / Bento Grid / Spatial UI) with exact class vocabulary per pillar, brand palette, reduced-motion + backdrop-filter fallback notes, and a landing-page visibility callout
+  * Updated §4.1 "Sign-in / Sign-up screen" row to reflect the rotating hero carousel + POPIA consent + password rules + design-language treatment; added a new "Showcase carousel (landing)" row pointing to §4.12
+  * Updated §4.4 "Plan list / browse" row to note the redesigned liquid-glass pricing cards (bento-grid, billing toggle, popular = liquid-glass-gold-style gold gradient + spatial-depth-glow, glass-hover lift, spatial-rise staggered entrance, bento-orb-gold ambient glow)
+  * Added new §4.12 "Landing Page Marketing Surface" subsection with a 7-row table covering Hero, Platform bento, Showcase carousel, AI intake, AI chat, Pricing (redesigned), Articles — each with anchor + design-language treatment + status + persona
+  * Added a "Pricing UI presentation" note under §7.1 Plans describing the redesigned pricing card layout, billing toggle, and popular-plan treatment
+- TRD edits:
+  * §2 Technology Stack — expanded the Carousel row to cover both LoginScreen + ShowcaseCarouselSection (embla via shadcn Carousel primitives); added three new rows for the Liquid Glass, Bento Grid, and Spatial UI CSS design systems with their full class vocabularies (each cross-referenced to §7.5)
+  * §4.2 Models by Section — added new "Section 11 — Showcase / Marketing Content (lines 1337–1360)" entry with the ShowcaseSlide model + all fields + `@@index([is_active, sort_order])` + "no FKs — standalone marketing content"
+  * §5.7 API Route Groups — added `/api/showcase-slides` row (public, GET, `{ success: true, data: ShowcaseSlide[] }`, force-dynamic, ordered by sort_order + created_at)
+  * §5.8 Public Routes — added `/api/showcase-slides` to the PUBLIC_API_ROUTES allowlist listing
+  * §7.5 Design System — completely restructured from the prior 4-bullet summary into a three-pillar spec: brand palette table, Pillar 1 Liquid Glass (12-row class table), Pillar 2 Bento Grid (8-row class table), Pillar 3 Spatial UI (16-row class table), accessibility + fallback note
+  * Added new §7.8 "Landing Page Components" subsection with detailed per-aspect tables for `ShowcaseCarouselSection` (carousel lib, slide data, frame, caption, sweep, auto-rotate, embla opts, prev/next, dot indicators, section semantics, backdrop, insertion point) and `PricingSection` (data, billing toggle, card layout, popular plan, card content, hover, backdrop, section header)
+  * §10.4 row #65 (carousel pause-on-hover accessibility gap) — updated to note the showcase carousel is now fixed (pause-on-hover via pausedRef) but the LoginScreen hero carousel gap remains open (the main agent's redesign scope is the landing page, not LoginScreen.tsx — verified LoginScreen.tsx still has no pausedRef/onMouseEnter/onFocus handlers)
+- Verified all edits with re-reads of the affected sections; no source code files modified (only docs/PRD.md + docs/TRD.md)
+
+Stage Summary:
+- PRD: added §1.5 Design Language (three-pillar visual system with exact class vocabulary + brand palette), updated §4.1 sign-in/sign-up + showcase carousel rows, updated §4.4 pricing row, added §4.12 Landing Page Marketing Surface (7-section table), added §7.1 pricing UI presentation note
+- TRD: expanded §2 Carousel row + added 3 design-system rows (Liquid Glass / Bento Grid / Spatial UI), added §4.2 Section 11 ShowcaseSlide model, added §5.7 + §5.8 `/api/showcase-slides` API entries, completely restructured §7.5 Design System into a three-pillar spec with per-pillar class tables, added §7.8 Landing Page Components (ShowcaseCarouselSection + PricingSection per-aspect tables), updated §10.4 row #65 to reflect partial carousel pause-on-hover fix
+- All documentation is grounded in actual code (globals.css, LandingPage.tsx, schema.prisma, route.ts, proxy.ts) — no invented features. The one factual caveat: the showcase carousel is documented as "DB-driven via /api/showcase-slides with a static fallback" per the task spec + 6-a's API work; the LandingPage.tsx read showed the static array is still the active source, but the main agent is concurrently editing LandingPage.tsx to wire the DB fetch
+
+---
+Task ID: 6-frontend
+Agent: Main Agent
+Task: Redesign showcase carousel + pricing cards with liquid-glass + bento + spatial UI; wire DB-driven slides
+
+Work Log:
+- Read globals.css design system to extract the exact vocabulary: liquid-glass (light/dark/gold) with ::before specular edge + ::after refraction; liquid-glass-sweep + -host (animated diagonal sheen on hover); liquid-glass-aurora + -blob-gold/navy/teal (drifting mesh bg); glass-hover (translateY lift); bento-grid (1->2->4->6 cols) + bento-cell/sm/md/lg/xl/full/tall; bento-orb-gold/navy/emerald; bento-sparkle; bento-chip/-gold/-light; bento-icon/-dark; spatial-depth-1..4/-glow; spatial-float/-slow/-delayed; spatial-orb/-gold/-navy; spatial-rise; gradient-navy; divider-gold
+- Diagnosed why the previous carousel "looked lousy": it used a plain dark gradient + flat ring-1 ring-white/15 frame with NO liquid-glass/bento/spatial classes — it ignored the entire design language. Pricing used the older spatial-* classes (spatial-glass/spatial-bento/spatial-sheen) instead of the richer liquid-glass family with aurora + sweep + glass-hover lift
+- Redesigned ShowcaseCarouselSection (src/components/LandingPage.tsx):
+  - DB-driven: fetches /api/showcase-slides on mount, falls back to SHOWCASE_FALLBACK static array on error/empty. Maps slug -> lucide icon (LayoutDashboard/Bot/FolderKanban/Database/MessageSquare) for caption + thumbnails
+  - Background: gradient-navy + liquid-glass-aurora mesh (gold/navy/teal blobs drifting) + 2 floating spatial-orbs (gold slow + navy delayed)
+  - Bento layout: grid lg:grid-cols-[1fr_320px] — main liquid-glass-dark stage (with liquid-glass-sweep-host + glass-hover + spatial-depth-4) on the left, vertical bento thumbnail rail on the right (horizontal scroll on mobile, custom-scrollbar)
+  - Stage: glass chip (MOBILE APP / ATTORNEY DASHBOARD) + slide counter (01 / 05 monospace); embla Carousel (loop, align center) with device-mockup frames (phone notch for portrait, browser top-bar with traffic lights + URL for landscape); liquid-glass-dark caption pill with bento-icon-dark tile + title + subtitle + divider-gold
+  - Nav: liquid-glass-gold prev/next buttons (floating, hover lift); gold progress dots (active 40px gradient, inactive 18px white/18%)
+  - Thumbnails: liquid-glass-dark pills, active = liquid-glass-gold + ring + spatial-depth-3 + sweep; each has bento-icon tile + title + type label + active dot
+  - Auto-advance 5s with pause on hover/focus (pausedRef); fixed lint rule react-hooks/set-state-in-effect by moving initial setCount/setCurrent into a sync() helper called indirectly (embla is an external system)
+- Redesigned PricingSection (src/components/LandingPage.tsx):
+  - 3-up grid (grid-cols-1 lg:grid-cols-3) of bento-cell liquid-glass cards with liquid-glass-sweep-host + glass-hover + spatial-rise entrance + spatial-depth-2
+  - Popular plan (Labour Legal) = liquid-glass-gold + bento-sparkle corner + ring-1 ring-[#c9a84c]/40 + spatial-depth-glow + lg:-translate-y-3 (elevated); glass "MOST POPULAR" badge with Sparkles icon; bento-orb-gold ambient glow
+  - Non-popular = liquid-glass + spatial-depth-2 + bento-orb-navy ambient glow
+  - Each card: bento-icon tile (Gavel/Users/Shield by slug) + plan name + bento-chip "PLAN 0X"; description; price (currency + big number + /mo) with annual "Billed ZAR X/year" or monthly "Billed monthly · cancel anytime"; divider-gold; feature list with circular gold/navy check badges; CTA button (gold gradient for popular, navy for others); footer microcopy "POPIA-compliant · secure checkout" with Lock icon
+  - Billing toggle: liquid-glass segmented control (navy active pill)
+  - Loading skeletons upgraded to liquid-glass with icon-tile + price + feature bars
+- Lint clean (bun run lint passes after the set-state-in-effect fix)
+- Agent Browser verification:
+  - Desktop 1440x900: showcase renders with aurora bg, device frame, caption pill, 5 dots, 5 thumbnails. Next button advances counter 01->02 (content transform -1564px confirmed). Auto-rotate advances 01->04 over 12s (no interaction). Thumbnail click advances 04->05. Pricing: 3 cards, middle (popular) has liquid-glass-gold + bento-sparkle + sweep + orb (confirmed via DOM eval). Annual toggle shows "Billed ZAR 999/year" / "Billed ZAR 1399/year". No errors. Screenshots: showcase-redesign-desktop.png, pricing-redesign-desktop.png
+  - Mobile 390x844: showcase present with 5 dots + 5 thumbnails (horizontal rail). Pricing 3 cards stack vertically (gridTemplateColumns 358px = single col). Footer bottom at viewport bottom (843.98px = sticky). No errors
+  - Dev log confirms /api/showcase-slides 200 and /api/pricing 200 serving real data
+
+Stage Summary:
+- Showcase carousel fully redesigned in the liquid-glass + bento + spatial language: aurora mesh bg, floating orbs, glass stage with device mockups + specular sweep, bento thumbnail rail, gold dot indicators, DB-driven slides with static fallback, auto-rotate with pause-on-hover
+- Pricing cards fully redesigned: 3-up liquid-glass bento grid, popular plan in liquid-glass-gold with sparkle + elevation + glass badge, per-plan icon tiles, gold dividers, circular check badges, billing toggle, POPIA microcopy
+- Both sections reinforce the three-pillar design language (liquid glass / bento / spatial) consistently
+- Backend (Task 6-a, partially completed by a subagent that timed out, finished by main agent): ShowcaseSlide Prisma model + /api/showcase-slides route + 5 seeded slides — all verified working
+- Docs (Task 6-b, completed by subagent): PRD + TRD updated with design language spec, showcase carousel, redesigned pricing, ShowcaseSlide model + API

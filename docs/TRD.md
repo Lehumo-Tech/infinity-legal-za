@@ -46,12 +46,15 @@ Infinity Legal ZA is a Next.js 16 single-page application (SPA) deployed on Verc
 | **Markdown** | react-markdown | ^10.1.0 | Article reader modal. |
 | **Forms** | react-hook-form + @hookform/resolvers | ^7.60.0 | Type-safe forms with Zod resolver. |
 | **Tables** | @tanstack/react-table | ^8.21.3 | Headless table primitives. |
-| **Carousel** | embla-carousel-react | ^8.6.0 | LoginScreen hero carousel. |
+| **Carousel** | embla-carousel-react | ^8.6.0 | Both carousels: (1) `LoginScreen` hero carousel (3 text slides, gold progress-bar indicators, 5s auto-rotate) and (2) landing-page `ShowcaseCarouselSection` at `#showcase` (5 device-mockup slides, gold dot indicators, 4.5s auto-rotate). Both are wrapped by the shadcn `Carousel`/`CarouselContent`/`CarouselItem`/`CarouselPrevious`/`CarouselNext` primitives in `src/components/ui/carousel.tsx`. |
 | **Date** | date-fns | ^4.1.0 | Date formatting + SA holiday helpers. |
 | **i18n** | next-intl | ^4.3.4 | **Installed but not wired.** UI is English-only. |
 | **Theming** | next-themes | ^0.4.6 | **Installed but not wired.** `ThemeProvider` is NOT mounted in `AppProviders`. Dark mode CSS exists in `globals.css` but is unreachable (P0 gap from audit Task 1-c). |
 | **Bun** | bun-types | ^1.3.4 | Package manager + script runner (`bun install`, `bun run dev`). |
 | **Other notable deps** | `pocketbase` (^0.26.9, **dead** — see §10), `next-auth` (^4.24.11, unused), `recharts` (^2.15.4, installed but charts are static CSS bars), `react-syntax-highlighter`, `vaul`, `cmdk`, `input-otp`, `@dnd-kit/*`, `react-resizable-panels`, `react-day-picker`, `@mdxeditor/editor`, `sharp`. |
+| **Design system — Liquid Glass** | custom CSS in `globals.css` | n/a | Frosted-translucent surface system: `liquid-glass`, `liquid-glass-dark`, `liquid-glass-gold`, `liquid-glass-nav`, `liquid-glass-aurora`/`-blob-*`, `liquid-glass-sweep`/`-host`, `liquid-glass-cursor`, `liquid-glass-btn-gold`/`-navy`/`-ghost`, `liquid-glass-input`, `liquid-glass-pill`/`-light`, `liquid-glass-divider`/`-light`, `liquid-glass-footer`, `liquid-glass-scrim`, `liquid-glass-elevated`, `liquid-glass-stat`, `liquid-glass-tabs`, `glass-hover`. See §7.5. |
+| **Design system — Bento Grid** | custom CSS in `globals.css` | n/a | Asymmetric responsive grid: `bento-grid` (1→2→4→6 cols at sm/lg/xl), `bento-sm`/`md`/`lg`/`xl`/`full`, `bento-tall`/`tall3`, `bento-cell`, `bento-orb-gold`/`-navy`/`-emerald`, `bento-sparkle`, `bento-chip`/`-gold`/`-light`, `bento-icon`/`-dark`. See §7.5. |
+| **Design system — Spatial UI** | custom CSS in `globals.css` | n/a | Depth + parallax + 3D layering: `spatial-depth-1..4`/`-glow`, `spatial-float`/`-slow`/`-delayed`, `spatial-scene`, `spatial-3d`, `spatial-tilt`, `spatial-parallax`, `spatial-light`, `spatial-orb`/`-gold`/`-navy`/`-ember`/`-teal`, `spatial-glass`/`-dark`, `spatial-bento`, `spatial-sheen`, `spatial-rise`/`-pop`, `spatial-nav`, `spatial-divider`. Plus `gradient-navy` and `divider-gold` helpers. See §7.5. |
 
 **Build commands** (from `package.json`):
 - `bun run dev` — Next dev server on port 3000.
@@ -275,6 +278,12 @@ datasource db {
 |-------|---------|------------|
 | `LegalArticle` (lines 1306–1335) | Public legal knowledge articles. | slug (unique), title, subtitle, content (markdown), summary, category, tags (Json), cover_image_url, author_id, reading_time_min, view_count, is_published, is_featured, published_at, sort_order, metadata. |
 
+#### Section 11 — Showcase / Marketing Content (lines 1337–1360)
+
+| Model | Purpose | Key Fields |
+|-------|---------|------------|
+| `ShowcaseSlide` (lines 1344–1360) | Public landing-page product-carousel slides. Each slide maps to one device-mockup image in `#showcase` (attorney dashboard + mobile-app screens). Consumed by `GET /api/showcase-slides`. | id (uuid), slug (unique), title, subtitle, image_url, image_type (`portrait` \| `landscape`, default `landscape`), cta_label (nullable), cta_href (nullable), sort_order (default 0), is_active (default true), created_at, updated_at. `@@index([is_active, sort_order])` for the public read query. No FKs — standalone marketing content. |
+
 ### 4.3 Key Relationships
 
 | Relationship | Type | Notes |
@@ -455,6 +464,7 @@ Currently logged actions: `USER_LOGIN`, `LOGIN_FAILED`, `USER_SIGNUP`, `PAYMENT_
 | `/api/consultations/*` | 2 routes (list+create, by-id GET+PUT+DELETE) | `requireAuth` + ownership via `assertConsultationAccess` | Good ownership pattern. |
 | `/api/leads/*` | 3 routes (list+create, by-id GET+PATCH+DELETE, by-id-convert POST) | `requireAuth` + `requirePermission(VIEW_LEADS)` etc. | Convert endpoint exists but no UI consumer. |
 | `/api/pricing` | 1 route (list) | Public | No auth — used by landing page. |
+| `/api/showcase-slides` | 1 route (list) | Public | `GET` returns `{ success: true, data: ShowcaseSlide[] }` of active slides ordered by `sort_order` asc, then `created_at` asc. `export const dynamic = 'force-dynamic'` so admin edits are always served fresh. Select excludes timestamps. Used by the landing-page `ShowcaseCarouselSection`. |
 | `/api/subscriptions` | 1 route (GET, POST, PATCH, DELETE) | `requireAuth` | **P0 bug:** POST allows any user to subscribe to any plan without payment (audit Task 1-b). |
 | `/api/payfast/*` | 4 routes (checkout, success, cancel, notify) | checkout requires auth; success/cancel/notify public | Notify is the ITN webhook (server-to-server). |
 | `/api/stripe/*` | 4 routes (checkout, success, cancel, webhook) | checkout requires auth; success/cancel/webhook public | Webhook verifies Stripe signature. |
@@ -505,6 +515,7 @@ The `src/proxy.ts` `PUBLIC_API_ROUTES` allowlist (lines 17-37):
 /api/stripe/webhook    (server-to-server webhook)
 /api/webhooks/clerk    (server-to-server webhook)
 /api/pricing           (public plan list)
+/api/showcase-slides   (public landing-page showcase carousel)
 /api/articles          (public knowledge base)
 /api/articles/[slug]   (public article reader)
 /api/ai/intake         (anonymous AI intake)
@@ -666,26 +677,78 @@ The SPA host. Contains:
 
 ### 7.5 Design System
 
-`src/app/globals.css` (1,598 lines) defines three layered design systems:
+**Source of truth:** `src/app/globals.css` (1,598 lines). The project's visual identity is a three-pillar design language — **Liquid Glass**, **Bento Grid**, and **Spatial UI** — layered on a navy + gold brand palette. All three pillars are plain CSS class utilities (no runtime JS), applied compositionally across `LandingPage.tsx`, `LoginScreen.tsx`, and `HomePageClient.tsx`.
 
-1. **Base tokens** via `@theme inline`:
-   - Brand colors: navy `#0c1e3c`, gold `#c9a84c`, gold-dark `#a88832`
-   - shadcn tokens (oklch-based) for light/dark modes
-2. **Liquid glass system**:
-   - `liquid-glass`, `liquid-glass-dark`, `liquid-glass-gold`, `liquid-glass-nav`, `liquid-glass-btn-*`, `liquid-glass-input`, `liquid-glass-pill`, `liquid-glass-divider`, `liquid-glass-footer`, `liquid-glass-scrim`, `liquid-glass-elevated`, `liquid-glass-stat`, `liquid-glass-tabs`, `liquid-glass-grain`
-   - `aurora-blobs`, `sweep` animation, `cursor-follow` refraction
-3. **Spatial UI system**:
-   - `spatial-depth-1/2/3/4`, `spatial-float`, `spatial-3d`, `spatial-tilt`, `spatial-parallax`, `spatial-light`, `spatial-orb-*`, `spatial-glass`, `spatial-glass-dark`, `spatial-bento`, `spatial-divider`, `spatial-rise`, `spatial-pop`, `spatial-sheen`, `spatial-nav`
-4. **Bento grid system**: `bento-sm/md/lg/xl/full/tall/tall3` + responsive breakpoints.
+**Brand palette** (declared as `@theme inline` CSS custom properties → Tailwind `--color-*` tokens):
 
-All systems have `@media (prefers-reduced-motion: reduce)` overrides and `@supports not (backdrop-filter)` fallbacks.
+| Token | Hex | Role |
+|-------|-----|------|
+| `--color-navy` | `#0c1e3c` | Primary brand surface |
+| `--color-navy-light` | `#132d52` | Secondary surface, gradient mid-stop |
+| `--color-navy-dark` | `#081428` | Deepest background, gradient start |
+| `--color-gold` | `#c9a84c` | Accent / CTA / active state |
+| `--color-gold-light` | `#dfc475` | Hover / specular highlight |
+| `--color-gold-dark` | `#a88832` | Pressed / gradient end-stop |
+| `--color-navy-50…900` | ramp | Tints for backgrounds + text |
+| `--color-gold-50…800` | ramp | Tints for accents |
 
-**Brand constants:**
-- Primary navy: `#0c1e3c`
-- Accent gold: `#c9a84c`
-- Gold-dark: `#a88832`
-- Light-blue: `#8fa4c4`
-- Teal (accent): `#2da89b`
+#### Pillar 1 — Liquid Glass (`liquid-glass*`)
+
+Frosted-translucent surfaces built on `backdrop-filter: blur() + saturate()`, with specular edge sweeps (`::before` masked gradient border), refraction glows (`::after` radial halo), and animated aurora-mesh backgrounds (drifting brand-tinted blobs).
+
+| Class | Purpose |
+|-------|---------|
+| `liquid-glass` | Light surface — white @ 55% alpha, blur(20px), saturate(180%), 20px radius. Default card / panel treatment. |
+| `liquid-glass-dark` | Navy surface — gradient `rgba(26,51,88,.55)` → `rgba(12,30,60,.45)`, blur(22px). Used on dark sections (showcase carousel frame, nav). |
+| `liquid-glass-gold` | Gold-tinted accent — `rgba(201,168,76,.18)` gradient, blur(20px). Used on popular / featured cards. |
+| `liquid-glass-nav` | Sticky top nav — `rgba(10,22,40,.72)`, blur(24px). |
+| `liquid-glass-aurora` / `-blob` / `-blob-gold` / `-blob-navy` / `-blob-ember` / `-blob-teal` | Animated aurora-mesh background (3 blobs drift on 18s/22s/26s loops). |
+| `liquid-glass-sweep` / `-host` | Animated diagonal specular sheen — plays once on `:hover` / `:focus-within` of the host. |
+| `liquid-glass-cursor` | Cursor-follow refraction glow (reads `--mx`/`--my` CSS vars set by JS). |
+| `liquid-glass-btn-gold` / `-navy` / `-ghost` | Frosted CTA buttons. |
+| `liquid-glass-input` / `-pill` / `-light` / `-divider` / `-light` / `-footer` / `-scrim` / `-elevated` / `-stat` / `-tabs` / `-grain` | Specialised glass treatments. |
+| `glass-hover` | Lifts any glass cell by `translateY(-3px)` on hover with a 0.4s cubic-bezier transition + easing shadow bloom. Disabled under `prefers-reduced-motion`. |
+
+#### Pillar 2 — Bento Grid (`bento-*`)
+
+Asymmetric responsive grid of varied-weight cells. Mobile-first: 1 col → 2 cols (`sm`) → 4 cols (`lg`) → 6 cols (`xl`). On mobile every cell collapses to full-width so the bento reads top-to-bottom.
+
+| Class | Purpose |
+|-------|---------|
+| `bento-grid` | Grid container — `grid-template-columns: repeat(1\|2\|4\|6, minmax(0,1fr))` at breakpoints. |
+| `bento-sm` / `md` / `lg` / `xl` / `full` | Column spans (1/2/3/4/full-row). On `sm`–`md`, `lg`/`xl` cap at 2. |
+| `bento-tall` / `tall3` | Row spans (2 / 3) for tall feature cells. |
+| `bento-cell` | Base cell — 20px radius, padded, `min-height: 160px` (200px on lg+), flex-column. Pairs with `liquid-glass*` / `spatial-bento`. |
+| `bento-orb-gold` / `-navy` / `-emerald` | Decorative blurred brand-colored glow orbs inside cells. |
+| `bento-sparkle` | Gold corner sparkle (`::after` radial-gradient at top-right). |
+| `bento-chip` / `-gold` / `-light` | Uppercase label chips (10px, 0.08em tracking). |
+| `bento-icon` / `-dark` | Gradient-backed icon tiles (44px, 12px radius). |
+
+#### Pillar 3 — Spatial UI (`spatial-*`)
+
+Depth + parallax + 3D layering system. Used concurrently with liquid-glass + bento-grid.
+
+| Class | Purpose |
+|-------|---------|
+| `spatial-depth-1` / `2` / `3` / `4` | Four z-axis depth shadow steps (1 = subtle, 4 = max elevation). |
+| `spatial-depth-glow` | Gold-edged glow shadow for featured elements (popular plan, hero CTAs). |
+| `spatial-float` / `-slow` / `-delayed` | Floating animation (8s / 12s / 10s with -3s delay). |
+| `spatial-scene` | Perspective container (`perspective: 1200px`, origin 50% 30%). |
+| `spatial-3d` | `transform-style: preserve-3d` child. |
+| `spatial-tilt` | Subtle 3D rotation on hover (rotateX(2deg) rotateY(-3deg) translateY(-4px)). |
+| `spatial-parallax` | Parallax layer (data-depth driven via JS). |
+| `spatial-light` | Cursor-follow specular highlight (`::before` radial-gradient, soft-light blend). |
+| `spatial-orb` / `-gold` / `-navy` / `-ember` / `-teal` | Floating ambient light orbs (60px blur, 0.5 opacity). |
+| `spatial-glass` / `-dark` | Combined liquid-glass + spatial-depth panel (light / navy). |
+| `spatial-bento` | Combined bento + spatial + glass cell with hover lift (`translateY(-6px)`). |
+| `spatial-sheen` | Liquid light sweep on hover (`::after` skew gradient slides from -60% → 120%). |
+| `spatial-rise` / `-pop` | Entrance animations (rise 32px + scale 0.98 → 0; pop scale 0.9 + rotateX(10deg) → 0). |
+| `spatial-nav` | Floating glass-pill navigation. |
+| `spatial-divider` | 1px gradient divider with depth. |
+| `gradient-navy` | 3-stop navy gradient (`#081428` → `#0c1e3c` → `#132d52`) — default dark-section background. |
+| `divider-gold` | 1px gold-fade divider (`transparent` → `rgba(201,168,76,.3)` → `transparent`). |
+
+**Accessibility & fallbacks:** All three pillars ship with `@media (prefers-reduced-motion: reduce)` overrides (float / tilt / sheen / rise / pop animations disabled, transforms reset to none) and `@supports not (backdrop-filter)` solid-bg fallbacks (e.g. `liquid-glass` → `rgba(255,255,255,.92)`, `liquid-glass-dark` → `rgba(12,30,60,.92)`). The `glass-hover` transition is also disabled under reduced motion.
 
 ### 7.6 Dark Mode (NOT wired)
 
@@ -712,6 +775,44 @@ All systems have `@media (prefers-reduced-motion: reduce)` overrides and `@suppo
 - **No global 401 interceptor** — when access token expires, workbench silently shows empty data instead of bouncing to login.
 - **Touch target violations** — multiple icon-only buttons at 28-32px (below 44px minimum).
 - **Framer Motion unused** — `^12.23.2` installed (~80KB), project uses GSAP instead. Zero imports of `motion`, `AnimatePresence`, or `useAnimate`.
+
+### 7.8 Landing Page Components (`LandingPage.tsx`)
+
+The public homepage renders `LandingPage.tsx` when `isAuthenticated=false`. It is composed of stacked sections that all apply the three-pillar design language (§7.5). The two redesigned sections of interest:
+
+#### `ShowcaseCarouselSection` (at `#showcase`)
+
+A liquid-glass product showcase cycling device-mockup slides — the attorney dashboard (landscape, 16:10) plus 4 mobile-app screens (portrait, 9:16).
+
+| Aspect | Implementation |
+|--------|----------------|
+| Carousel lib | shadcn `Carousel` / `CarouselContent` / `CarouselItem` / `CarouselPrevious` / `CarouselNext` / `CarouselApi` (wraps `embla-carousel-react`). |
+| Slide data | DB-driven via `GET /api/showcase-slides` (`ShowcaseSlide` model — §4.2 Section 11). Falls back to a static `showcaseSlides` array (5 slides, the orphaned `/images/campaign/{dashboard.svg,app-1..4.png}` assets) when the API is unreachable or returns no rows. |
+| Slide frame | Each slide is wrapped in a navy `bg-[#0c1e3c]` device-mockup frame with `ring-1 ring-white/15` + `shadow-2xl shadow-black/40` + 2xl radius. Portrait slides cap at `max-w-[300px] sm:max-w-[340px]` with `aspect-[9/16]`; landscape slides cap at `max-w-3xl` with `aspect-[16/10]`. The frame styling matches the `liquid-glass-dark` treatment (navy gradient + edge highlight). |
+| Caption | Gradient scrim (`from-black/80 via-black/30 to-transparent`) over the bottom third; `<figcaption>` with white title + 75%-alpha subtitle. |
+| Liquid-glass sweep | A `liquid-glass-sweep` sheen plays across the frame on hover/focus (`group` + `liquid-glass-sweep-host`). |
+| Auto-rotate | `setInterval` every **4.5s** → `api.scrollNext()`. Pauses on `mouseenter`/`focus` and resumes on `mouseleave`/`blur` via a `pausedRef` (accessibility: WCAG 2.2.2 Pause/Stop/Hide). |
+| Embla opts | `{ align: 'center', loop: true }`. |
+| Prev / Next | Gold (`#c9a84c`) 36px round buttons with navy icons, hover gold-light (`#dfc475`). Positioned at the edges on mobile, `-left-14` / `-right-14` on `sm+`. |
+| Dot indicators | Gold progress-bar style — active = 36px `linear-gradient(90deg, #c9a84c, #dfc475)`; inactive = 16px `rgba(255,255,255,.18)`. `role="tablist"` with `aria-label="Showcase slides"`; each dot is a `<button>` with `aria-label="Go to slide N"` + `aria-current={current===i}`. Clicking calls `api.scrollTo(i)`. |
+| Section semantics | `<section id="showcase">` with `aria-label="Infinity Legal platform showcase"` on the `<Carousel>` (role defaults to `region`). Keyboard arrow navigation is provided by embla's default keydown handler. |
+| Backdrop | `bg-gradient-to-b from-[#0c1e3c] to-[#081428]` (= `gradient-navy`) with two `bg-[#c9a84c]/[0.05]` ambient blur orbs (gold ambient glow). |
+| Insertion point | Rendered after `<PlatformBentoSection />` and before the AI intake section. |
+
+#### `PricingSection` (at `#pricing`)
+
+A `bento-grid` of three pricing-plan cards with a billing toggle. Live data from `/api/pricing`.
+
+| Aspect | Implementation |
+|--------|----------------|
+| Data | `useEffect` fetch of `/api/pricing` → filters `is_active` + sorts by `sort_order`. Loading state shows 3 animated `bento-cell bento-md spatial-glass` skeletons; error state shows a `spatial-glass` retry card. |
+| Billing toggle | `spatial-glass` pill with two buttons — Monthly / Annual (annual shows a gold `-15%` label). Toggles `billing` state between `'monthly'` and `'annual'`; monthly price displayed = `price_monthly`, annual = `Math.round(price_annual / 12)` (with "Billed {currency} {price_annual}/year" sub-line). |
+| Card layout | Each plan = `bento-cell spatial-bento spatial-light p-7 spatial-rise` with a staggered `animationDelay: ${i * 0.1}s`. Non-popular plans use `bento-md`; popular plan upgrades to `bento-lg bento-tall spatial-sheen`. |
+| Popular plan | `spatial-depth-glow` shadow + `ring-2 ring-[#c9a84c]/30` + gold "MOST POPULAR" pill badge (`-top-3 left-1/2 -translate-x-1/2`, gradient `from-[#c9a84c] to-[#a88832]`, navy text). This is the `liquid-glass-gold` treatment in composed form. |
+| Card content | Plan name (navy bold) + description (muted) + price (4xl navy bold with currency + `/mo`) + `spatial-divider` + features list (gold `CheckCircle2` icons) + CTA button. Popular CTA = gold gradient `from-[#c9a84c] to-[#a88832]` with `spatial-depth-1`; non-popular CTA = solid navy. |
+| Hover | `spatial-bento` base lifts the card `translateY(-6px)` on hover with an easing shadow bloom; `spatial-sheen` adds a diagonal light sweep on the popular plan. |
+| Backdrop | `spatial-orb spatial-orb-gold spatial-float-slow` ambient glow (450×450, top 20%, left -5%) behind the grid. |
+| Section header | `spatial-glass` "PRICING" pill badge with gold `Zap` icon, navy headline "Simple, transparent pricing.", muted sub-text. |
 
 ---
 
@@ -952,7 +1053,7 @@ Catalogued from audit Tasks 1-b (backend) and 1-c (frontend). Priorities: P0 (cr
 | 62 | Framer Motion unused dependency (~80KB) | Remove from `package.json` OR migrate GSAP usage to Framer Motion. |
 | 63 | `Consultation.client_id` references `User.id` not `Client.id` | Normalize in a future refactor. |
 | 64 | `ConsentLog` has no `revoked_at` field | Add `revoked_at DateTime?` for consent withdrawal tracking. |
-| 65 | Carousel in LoginScreen auto-advances with no pause on hover/focus | Add pause-on-hover/focus for accessibility. |
+| 65 | Carousel auto-advances with no pause on hover/focus | The landing-page `ShowcaseCarouselSection` (`#showcase`) now pauses its 4.5s auto-rotate on `mouseenter`/`focus` and resumes on `mouseleave`/`blur` via a `pausedRef` (also auto-disables when `count <= 1`). See §7.8. The `LoginScreen` hero carousel (5s auto-rotate, 3 text slides) still auto-advances without pause — gap remains for that surface. | Partial — showcase fixed; LoginScreen still open. |
 | 66 | No "remember me" / biometric / WebAuthn | Future enhancement (see PRD §10.1). |
 
 ### 10.5 Migration Plan (sequenced execution)

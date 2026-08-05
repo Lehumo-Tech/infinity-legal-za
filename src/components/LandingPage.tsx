@@ -439,141 +439,247 @@ function HeroSection() {
 }
 
 // ============================================
-// SHOWCASE CAROUSEL (product screenshots — dashboard + mobile app)
+// SHOWCASE CAROUSEL — liquid-glass + bento + spatial UI
+// DB-driven via /api/showcase-slides (with static fallback). Cycles 5 product
+// screenshots (attorney dashboard + 4 mobile app screens) inside a liquid-glass
+// stage with a bento thumbnail rail, gold progress dots, and glass nav buttons.
 // ============================================
-const showcaseSlides = [
-  { src: '/images/campaign/dashboard.svg', alt: 'Infinity Legal attorney dashboard with live caseload analytics', title: 'Command center for your firm', sub: 'Real-time caseload, revenue, and team performance — all on one screen.', width: 1600, height: 1000 },
-  { src: '/images/campaign/app-1.png', alt: 'Infinity Legal mobile app — AI legal assistant chat', title: 'AI legal guidance in your pocket', sub: 'Describe your matter and get an instant, POPIA-compliant assessment.', width: 1080, height: 1920 },
-  { src: '/images/campaign/app-2.png', alt: 'Infinity Legal mobile app — case management timeline', title: 'Track every matter, end to end', sub: 'From intake to resolution — full timeline, documents, and team notes.', width: 1080, height: 1920 },
-  { src: '/images/campaign/app-3.png', alt: 'Infinity Legal mobile app — document vault', title: 'Your document vault, secured', sub: 'Encrypted storage with version control, e-signatures, and audit trails.', width: 1080, height: 1350 },
-  { src: '/images/campaign/app-4.png', alt: 'Infinity Legal mobile app — communications and billing', title: 'Communications & billing, unified', sub: 'Secure messaging, SMS, and email — all logged and POPIA-compliant.', width: 1080, height: 1920 },
+type ShowcaseSlide = {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string;
+  image_url: string;
+  image_type: 'portrait' | 'landscape';
+  cta_label?: string | null;
+  cta_href?: string | null;
+};
+
+const SHOWCASE_FALLBACK: ShowcaseSlide[] = [
+  { id: 'fb-0', slug: 'attorney-dashboard', title: 'Command center for your firm', subtitle: 'Real-time caseload, revenue, and team performance — all on one screen.', image_url: '/images/campaign/dashboard.svg', image_type: 'landscape' },
+  { id: 'fb-1', slug: 'ai-assistant-app', title: 'AI legal guidance in your pocket', subtitle: 'Describe your matter and get an instant, POPIA-compliant assessment.', image_url: '/images/campaign/app-1.png', image_type: 'portrait' },
+  { id: 'fb-2', slug: 'case-timeline-app', title: 'Track every matter, end to end', subtitle: 'From intake to resolution — full timeline, documents, and team notes.', image_url: '/images/campaign/app-2.png', image_type: 'portrait' },
+  { id: 'fb-3', slug: 'document-vault-app', title: 'Your document vault, secured', subtitle: 'Encrypted storage with version control, e-signatures, and audit trails.', image_url: '/images/campaign/app-3.png', image_type: 'portrait' },
+  { id: 'fb-4', slug: 'communications-app', title: 'Communications & billing, unified', subtitle: 'Secure messaging, SMS, and email — all logged and POPIA-compliant.', image_url: '/images/campaign/app-4.png', image_type: 'portrait' },
 ];
 
-function ShowcaseCarouselSection() {
-  const [api, setApi] = React.useState<CarouselApi | null>(null);
-  const [current, setCurrent] = React.useState(0);
-  const [count, setCount] = React.useState(0);
+// Per-slide icon (maps slug -> lucide icon for the caption + thumbnails)
+const SHOWCASE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  'attorney-dashboard': LayoutDashboard,
+  'ai-assistant-app': Bot,
+  'case-timeline-app': FolderKanban,
+  'document-vault-app': Database,
+  'communications-app': MessageSquare,
+};
 
-  // Track selected slide + total count via the embla API
-  React.useEffect(() => {
+function ShowcaseCarouselSection() {
+  const [slides, setSlides] = useState<ShowcaseSlide[]>(SHOWCASE_FALLBACK);
+  const [api, setApi] = useState<CarouselApi | null>(null);
+  const [current, setCurrent] = useState(0);
+  const [count, setCount] = useState(0);
+  const pausedRef = useRef(false);
+
+  // DB-driven slides (fall back to static on error/empty)
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/showcase-slides');
+        const json = await res.json();
+        if (cancelled) return;
+        if (json.success && Array.isArray(json.data) && json.data.length > 0) {
+          setSlides(json.data);
+        }
+      } catch {
+        /* keep static fallback */
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  // Track embla selection + total count (sync via helper to avoid
+  // synchronous setState in the effect body — embla is an external system)
+  useEffect(() => {
     if (!api) return;
-    setCount(api.scrollSnapList().length);
-    const onSelect = () => setCurrent(api.selectedScrollSnap());
-    onSelect();
-    api.on('select', onSelect);
-    api.on('reInit', onSelect);
-    return () => { api.off('select', onSelect); api.off('reInit', onSelect); };
+    const sync = () => {
+      setCount(api.scrollSnapList().length);
+      setCurrent(api.selectedScrollSnap());
+    };
+    api.on('select', sync);
+    api.on('reInit', sync);
+    sync();
+    return () => { api.off('select', sync); api.off('reInit', sync); };
   }, [api]);
 
-  // Auto-advance every 4.5s; pauses on hover via the data-paused flag
-  const pausedRef = React.useRef(false);
-  React.useEffect(() => {
+  // Auto-advance every 5s; pauses on hover/focus
+  useEffect(() => {
     if (!api || count <= 1) return;
-    const id = setInterval(() => {
-      if (pausedRef.current) return;
-      api.scrollNext();
-    }, 4500);
+    const id = setInterval(() => { if (!pausedRef.current) api.scrollNext(); }, 5000);
     return () => clearInterval(id);
   }, [api, count]);
+
+  const active = slides[current] ?? slides[0];
 
   return (
     <section
       id="showcase"
-      className="relative py-24 sm:py-32 px-4 sm:px-6 bg-gradient-to-b from-[#0c1e3c] to-[#081428] overflow-hidden"
+      className="relative py-24 sm:py-32 px-4 sm:px-6 overflow-hidden gradient-navy"
       onMouseEnter={() => { pausedRef.current = true; }}
       onMouseLeave={() => { pausedRef.current = false; }}
       onFocus={() => { pausedRef.current = true; }}
       onBlur={() => { pausedRef.current = false; }}
     >
-      {/* Atmospheric glow */}
-      <div className="absolute top-1/4 right-0 w-96 h-96 bg-[#c9a84c]/[0.05] rounded-full blur-[100px] pointer-events-none" />
-      <div className="absolute bottom-0 left-0 w-80 h-80 bg-[#c9a84c]/[0.04] rounded-full blur-[80px] pointer-events-none" />
+      {/* Aurora mesh background */}
+      <div className="liquid-glass-aurora">
+        <div className="liquid-glass-aurora-blob liquid-glass-aurora-blob-gold" style={{ width: 520, height: 520, top: '-8%', right: '-4%' }} />
+        <div className="liquid-glass-aurora-blob liquid-glass-aurora-blob-navy" style={{ width: 480, height: 480, bottom: '-6%', left: '-4%' }} />
+        <div className="liquid-glass-aurora-blob liquid-glass-aurora-blob-teal" style={{ width: 360, height: 360, top: '40%', left: '45%' }} />
+      </div>
+      {/* Floating spatial orbs */}
+      <div className="spatial-orb spatial-orb-gold spatial-float-slow" style={{ width: 320, height: 320, top: '14%', right: '-6%' }} />
+      <div className="spatial-orb spatial-orb-navy spatial-float-delayed" style={{ width: 280, height: 280, bottom: '10%', left: '-4%' }} />
 
       <div className="max-w-6xl mx-auto relative">
         {/* Heading */}
         <div className="text-center mb-12">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full mb-5 bg-white/5 border border-white/10">
+          <div className="inline-flex items-center gap-2 liquid-glass-dark px-3.5 py-1.5 rounded-full mb-5 spatial-depth-1">
             <Smartphone className="w-3.5 h-3.5 text-[#c9a84c]" />
-            <span className="text-[11px] font-semibold tracking-wide text-white/80">PLATFORM SHOWCASE</span>
+            <span className="text-[11px] font-semibold tracking-[0.14em] text-white/80">PLATFORM SHOWCASE</span>
           </div>
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white leading-[1.1]">
-            See Infinity Legal<br />
-            <span className="text-[#c9a84c]">in action.</span>
+            See Infinity Legal <span className="text-[#c9a84c]">in action.</span>
           </h2>
           <p className="mt-5 text-[15px] text-white/60 max-w-2xl mx-auto">
             From the attorney dashboard to the mobile app in your client&apos;s pocket — explore the platform that unifies your entire practice.
           </p>
         </div>
 
-        {/* Carousel */}
-        <div className="relative">
-          <Carousel
-            opts={{ align: 'center', loop: true }}
-            setApi={setApi}
-            className="w-full max-w-3xl mx-auto"
-            aria-label="Infinity Legal platform showcase"
-          >
-            <CarouselContent className="-ml-2 sm:-ml-4">
-              {showcaseSlides.map((slide, i) => {
-                const isPortrait = slide.height >= slide.width;
-                return (
-                  <CarouselItem key={i} className="pl-2 sm:pl-4 basis-full">
-                    <figure className="relative mx-auto group">
-                      {/* Frame */}
-                      <div
-                        className={`relative mx-auto overflow-hidden rounded-2xl ring-1 ring-white/15 shadow-2xl shadow-black/40 bg-[#0c1e3c] ${
-                          isPortrait ? 'max-w-[300px] sm:max-w-[340px]' : 'max-w-3xl'
-                        }`}
-                      >
-                        <div className={isPortrait ? 'relative aspect-[9/16]' : 'relative aspect-[16/10]'}>
-                          <Image
-                            src={slide.src}
-                            alt={slide.alt}
-                            fill
-                            sizes={isPortrait ? '(max-width: 640px) 90vw, 340px' : '(max-width: 768px) 100vw, 768px'}
-                            className="object-cover object-top"
-                            priority={i === 0}
-                          />
-                          {/* Gradient scrim for caption legibility */}
-                          <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
-                          {/* Caption overlay */}
-                          <figcaption className="absolute inset-x-0 bottom-0 p-4 sm:p-5">
-                            <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">{slide.title}</h3>
-                            <p className="mt-1 text-[12px] sm:text-[13px] text-white/75 leading-snug">{slide.sub}</p>
-                          </figcaption>
-                        </div>
-                      </div>
-                    </figure>
-                  </CarouselItem>
-                );
-              })}
-            </CarouselContent>
-
-            {/* Prev / Next (gold, on the sides) */}
-            <CarouselPrevious className="left-0 sm:-left-14 h-9 w-9 bg-[#c9a84c] border-[#c9a84c] text-[#0c1e3c] hover:bg-[#dfc475] hover:border-[#dfc475] disabled:opacity-40 disabled:bg-[#c9a84c] disabled:border-[#c9a84c]" />
-            <CarouselNext className="right-0 sm:-right-14 h-9 w-9 bg-[#c9a84c] border-[#c9a84c] text-[#0c1e3c] hover:bg-[#dfc475] hover:border-[#dfc475] disabled:opacity-40 disabled:bg-[#c9a84c] disabled:border-[#c9a84c]" />
-          </Carousel>
-
-          {/* Dot indicators (gold progress bars) */}
-          {count > 1 && (
-            <div className="mt-7 flex justify-center gap-2" role="tablist" aria-label="Showcase slides">
-              {Array.from({ length: count }).map((_, i) => (
-                <button
-                  key={i}
-                  onClick={() => api?.scrollTo(i)}
-                  aria-label={`Go to slide ${i + 1}`}
-                  aria-current={current === i}
-                  className="h-[3px] rounded-full transition-all duration-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9a84c] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c1e3c]"
-                  style={{
-                    width: current === i ? 36 : 16,
-                    background: current === i
-                      ? 'linear-gradient(90deg, #c9a84c, #dfc475)'
-                      : 'rgba(255,255,255,0.18)',
-                  }}
-                />
-              ))}
+        {/* Bento showcase stage */}
+        <div className="grid lg:grid-cols-[1fr_320px] gap-5 lg:gap-6 items-stretch">
+          {/* Main stage — liquid-glass-dark panel with device mockup */}
+          <div className="liquid-glass-dark liquid-glass-sweep-host glass-hover spatial-depth-4 p-5 sm:p-7 relative">
+            <span className="liquid-glass-sweep" aria-hidden="true" />
+            {/* Stage header: chip + slide counter */}
+            <div className="flex items-center justify-between mb-4 relative z-[2]">
+              <div className="inline-flex items-center gap-2 bento-chip bento-chip-light">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#c9a84c]" />
+                {active?.image_type === 'portrait' ? 'MOBILE APP' : 'ATTORNEY DASHBOARD'}
+              </div>
+              <span className="text-[11px] font-mono text-white/40 tracking-wider">
+                {String(current + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
+              </span>
             </div>
-          )}
+
+            {/* Carousel */}
+            <div className="relative" role="region" aria-roledescription="carousel" aria-label="Infinity Legal platform showcase">
+              <Carousel opts={{ align: 'center', loop: true }} setApi={setApi} className="w-full">
+                <CarouselContent>
+                  {slides.map((slide, i) => {
+                    const isPortrait = slide.image_type === 'portrait';
+                    const Icon = SHOWCASE_ICONS[slide.slug] ?? Smartphone;
+                    return (
+                      <CarouselItem key={slide.id} className="basis-full">
+                        <div className={`relative mx-auto ${isPortrait ? 'max-w-[270px] sm:max-w-[290px]' : 'max-w-2xl'}`}>
+                          {/* Device frame */}
+                          <div className={`relative ${isPortrait ? 'rounded-[2.2rem] p-2.5' : 'rounded-2xl p-2'} bg-[#081428] ring-1 ring-[#c9a84c]/25 spatial-depth-3`}>
+                            {/* Phone notch / dashboard top bar */}
+                            {isPortrait ? (
+                              <div className="absolute top-2.5 left-1/2 -translate-x-1/2 w-24 h-5 bg-[#0c1e3c] rounded-b-2xl z-10" />
+                            ) : (
+                              <div className="flex items-center gap-1.5 px-2 py-1.5 mb-1.5">
+                                <span className="w-2 h-2 rounded-full bg-[#c9a84c]/70" />
+                                <span className="w-2 h-2 rounded-full bg-white/20" />
+                                <span className="w-2 h-2 rounded-full bg-white/20" />
+                                <span className="ml-3 text-[9px] text-white/30 font-mono tracking-wide">infinitylegal.org/dashboard</span>
+                              </div>
+                            )}
+                            {/* Screen */}
+                            <div className={`relative overflow-hidden bg-[#0c1e3c] ${isPortrait ? 'aspect-[9/16] rounded-[1.7rem]' : 'aspect-[16/10] rounded-xl'}`}>
+                              <Image
+                                src={slide.image_url}
+                                alt={`${slide.title} — ${slide.subtitle}`}
+                                fill
+                                sizes={isPortrait ? '(max-width: 640px) 85vw, 290px' : '(max-width: 768px) 100vw, 672px'}
+                                className="object-cover object-top"
+                                priority={i === 0}
+                              />
+                            </div>
+                          </div>
+                          {/* Caption — liquid-glass pill */}
+                          <div className="liquid-glass-dark mt-4 px-4 py-3 spatial-depth-2 flex items-center gap-3">
+                            <div className="bento-icon bento-icon-dark !w-9 !h-9 !rounded-lg flex-shrink-0">
+                              <Icon className="w-4 h-4" />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <h3 className="text-[14px] font-bold text-white tracking-tight truncate">{slide.title}</h3>
+                              <p className="text-[11px] text-white/60 leading-snug line-clamp-2">{slide.subtitle}</p>
+                            </div>
+                            <div className="divider-gold w-0.5 h-8 self-center flex-shrink-0" />
+                          </div>
+                        </div>
+                      </CarouselItem>
+                    );
+                  })}
+                </CarouselContent>
+
+                {/* Prev / Next — liquid-glass-gold floating buttons */}
+                <CarouselPrevious className="left-1 sm:-left-5 h-10 w-10 liquid-glass-gold border-0 text-[#0c1e3c] hover:-translate-y-0.5 spatial-depth-2 disabled:opacity-30 disabled:hover:translate-y-0" />
+                <CarouselNext className="right-1 sm:-right-5 h-10 w-10 liquid-glass-gold border-0 text-[#0c1e3c] hover:-translate-y-0.5 spatial-depth-2 disabled:opacity-30 disabled:hover:translate-y-0" />
+              </Carousel>
+
+              {/* Gold progress dots */}
+              {count > 1 && (
+                <div className="mt-5 flex justify-center gap-2" role="tablist" aria-label="Showcase slides">
+                  {Array.from({ length: count }).map((_, i) => (
+                    <button
+                      key={i}
+                      onClick={() => api?.scrollTo(i)}
+                      aria-label={`Go to slide ${i + 1}`}
+                      aria-current={current === i}
+                      className="h-[3px] rounded-full transition-all duration-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9a84c] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c1e3c]"
+                      style={{
+                        width: current === i ? 40 : 18,
+                        background: current === i
+                          ? 'linear-gradient(90deg, #c9a84c, #dfc475)'
+                          : 'rgba(255,255,255,0.18)',
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Bento thumbnail rail (vertical on desktop, horizontal scroll on mobile) */}
+          <div className="flex lg:flex-col gap-2.5 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0 -mx-1 px-1 lg:mx-0 lg:px-0 custom-scrollbar">
+            {slides.map((slide, i) => {
+              const Icon = SHOWCASE_ICONS[slide.slug] ?? Smartphone;
+              const isActive = current === i;
+              return (
+                <button
+                  key={slide.id}
+                  onClick={() => api?.scrollTo(i)}
+                  aria-label={slide.title}
+                  aria-current={isActive}
+                  className={`liquid-glass-sweep-host glass-hover ${isActive ? 'liquid-glass-gold ring-1 ring-[#c9a84c]/40 spatial-depth-3' : 'liquid-glass-dark spatial-depth-1'} flex items-center gap-3 px-3.5 py-3 rounded-2xl text-left flex-shrink-0 lg:flex-shrink min-w-[230px] lg:min-w-0 relative overflow-hidden`}
+                >
+                  <span className="liquid-glass-sweep" aria-hidden="true" />
+                  <div className={`bento-icon ${isActive ? '' : 'bento-icon-dark'} !w-9 !h-9 !rounded-lg flex-shrink-0 relative z-[2]`}>
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0 flex-1 relative z-[2]">
+                    <div className={`text-[12px] font-bold tracking-tight truncate ${isActive ? 'text-[#0c1e3c]' : 'text-white'}`}>
+                      {slide.title}
+                    </div>
+                    <div className={`text-[10px] truncate ${isActive ? 'text-[#8a6e28]' : 'text-white/45'}`}>
+                      {slide.image_type === 'portrait' ? 'Mobile App' : 'Dashboard'}
+                    </div>
+                  </div>
+                  {isActive && <span className="w-1.5 h-1.5 rounded-full bg-[#0c1e3c] flex-shrink-0 relative z-[2]" />}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
     </section>
@@ -696,6 +802,13 @@ function PlatformBentoSection() {
 // ============================================
 // PRICING SECTION (bento grid, LIVE API only — no fallback mock)
 // ============================================
+// Per-plan icon (maps slug -> lucide icon for the card header tile)
+const PRICING_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  civil_legal_plan: Gavel,
+  labour_legal_plan: Users,
+  extensive_plan: Shield,
+};
+
 function PricingSection({ onSignUp }: { onSignUp?: (email?: string, name?: string) => void }) {
   const [plans, setPlans] = useState<PricingPlan[]>([]);
   const [loading, setLoading] = useState(true);
@@ -725,14 +838,18 @@ function PricingSection({ onSignUp }: { onSignUp?: (email?: string, name?: strin
 
   return (
     <section id="pricing" className="relative py-24 sm:py-32 px-4 sm:px-6 overflow-hidden">
-      <div className="absolute inset-0 -z-10">
-        <div className="spatial-orb spatial-orb-gold spatial-float-slow" style={{ width: 450, height: 450, top: '20%', left: '-5%' }} />
+      {/* Ambient depth — floating brand orbs on a light surface */}
+      <div className="absolute inset-0 -z-10 pointer-events-none">
+        <div className="spatial-orb spatial-orb-gold spatial-float-slow" style={{ width: 460, height: 460, top: '16%', left: '-6%' }} />
+        <div className="spatial-orb spatial-orb-navy spatial-float-delayed" style={{ width: 380, height: 380, bottom: '10%', right: '-4%' }} />
       </div>
-      <div className="max-w-7xl mx-auto">
+
+      <div className="max-w-6xl mx-auto relative">
+        {/* Heading */}
         <div className="text-center mb-12">
-          <div className="inline-flex items-center gap-2 spatial-glass px-3 py-1.5 rounded-full mb-5 spatial-depth-1">
+          <div className="inline-flex items-center gap-2 liquid-glass px-3.5 py-1.5 rounded-full mb-5 spatial-depth-1">
             <Zap className="w-3.5 h-3.5 text-[#c9a84c]" />
-            <span className="text-[11px] font-semibold tracking-wide text-[#0c1e3c]">PRICING</span>
+            <span className="text-[11px] font-semibold tracking-[0.14em] text-[#0c1e3c]">PRICING</span>
           </div>
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-[#0c1e3c] leading-[1.1]">
             Simple, transparent pricing.
@@ -741,28 +858,36 @@ function PricingSection({ onSignUp }: { onSignUp?: (email?: string, name?: strin
             Choose a plan that fits your practice. All prices in ZAR. Cancel anytime.
           </p>
 
-          {/* Billing toggle */}
-          <div className="inline-flex items-center gap-1 spatial-glass p-1 rounded-xl mt-7 spatial-depth-1">
-            <button onClick={() => setBilling('monthly')} className={`px-4 py-1.5 rounded-lg text-[12px] font-semibold transition-all ${billing === 'monthly' ? 'bg-[#0c1e3c] text-white spatial-depth-1' : 'text-[#3a4a66]'}`}>
+          {/* Billing toggle — liquid-glass segmented control */}
+          <div className="inline-flex items-center gap-1 liquid-glass p-1 rounded-xl mt-7 spatial-depth-1">
+            <button
+              onClick={() => setBilling('monthly')}
+              className={`px-4 py-1.5 rounded-lg text-[12px] font-semibold transition-all ${billing === 'monthly' ? 'bg-[#0c1e3c] text-white spatial-depth-1' : 'text-[#3a4a66] hover:text-[#0c1e3c]'}`}
+            >
               Monthly
             </button>
-            <button onClick={() => setBilling('annual')} className={`px-4 py-1.5 rounded-lg text-[12px] font-semibold transition-all ${billing === 'annual' ? 'bg-[#0c1e3c] text-white spatial-depth-1' : 'text-[#3a4a66]'}`}>
+            <button
+              onClick={() => setBilling('annual')}
+              className={`px-4 py-1.5 rounded-lg text-[12px] font-semibold transition-all ${billing === 'annual' ? 'bg-[#0c1e3c] text-white spatial-depth-1' : 'text-[#3a4a66] hover:text-[#0c1e3c]'}`}
+            >
               Annual <span className="text-[#c9a84c]">-15%</span>
             </button>
           </div>
         </div>
 
-        {/* Loading state */}
+        {/* Loading state — liquid-glass skeletons */}
         {loading && (
-          <div className="bento-grid">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-7">
             {[1, 2, 3].map(i => (
-              <div key={i} className="bento-cell bento-md spatial-glass p-7 spatial-depth-2 animate-pulse">
-                <div className="h-5 w-24 bg-slate-200 rounded mb-4" />
-                <div className="h-8 w-20 bg-slate-200 rounded mb-5" />
+              <div key={i} className="bento-cell liquid-glass p-7 spatial-depth-2 animate-pulse">
+                <div className="h-11 w-11 rounded-xl bg-slate-200/80 mb-5" />
+                <div className="h-5 w-28 bg-slate-200/80 rounded mb-2" />
+                <div className="h-3 w-40 bg-slate-200/60 rounded mb-5" />
+                <div className="h-9 w-24 bg-slate-200/80 rounded mb-5" />
                 <div className="space-y-2.5">
-                  {[1, 2, 3, 4].map(j => <div key={j} className="h-3 bg-slate-200 rounded" style={{ width: `${80 - j * 8}%` }} />)}
+                  {[1, 2, 3, 4].map(j => <div key={j} className="h-3 bg-slate-200/60 rounded" style={{ width: `${80 - j * 8}%` }} />)}
                 </div>
-                <div className="h-10 bg-slate-200 rounded-xl mt-6" />
+                <div className="h-11 bg-slate-200/80 rounded-xl mt-6" />
               </div>
             ))}
           </div>
@@ -770,53 +895,96 @@ function PricingSection({ onSignUp }: { onSignUp?: (email?: string, name?: strin
 
         {/* Error / empty state */}
         {error && !loading && (
-          <div className="spatial-glass p-8 rounded-2xl text-center max-w-md mx-auto spatial-depth-2">
+          <div className="liquid-glass p-8 rounded-2xl text-center max-w-md mx-auto spatial-depth-2">
             <AlertTriangle className="w-8 h-8 text-amber-500 mx-auto mb-3" />
             <p className="text-[14px] text-[#3a4a66]">{error}</p>
             <Button onClick={() => window.location.reload()} variant="outline" className="mt-4 rounded-xl h-10">Retry</Button>
           </div>
         )}
 
-        {/* Plans bento grid (live data) */}
+        {/* Plans — 3-up liquid-glass bento grid (live data) */}
         {!loading && !error && plans.length > 0 && (
-          <div className="bento-grid">
-            {plans.map((plan, i) => (
-              <div key={plan.id} className={`bento-cell ${plan.is_popular ? 'bento-lg bento-tall spatial-sheen' : 'bento-md'} spatial-bento spatial-light p-7 spatial-rise ${plan.is_popular ? 'spatial-depth-glow ring-2 ring-[#c9a84c]/30' : 'spatial-depth-2'}`} style={{ animationDelay: `${i * 0.1}s` }}>
-                {plan.is_popular && (
-                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-[#c9a84c] to-[#a88832] text-[#0c1e3c] text-[10px] font-bold px-3 py-1 rounded-full tracking-wide spatial-depth-1">
-                    MOST POPULAR
-                  </div>
-                )}
-                <h3 className="text-lg font-bold text-[#0c1e3c]">{plan.name}</h3>
-                <p className="text-[12px] text-[#3a4a66] mt-1 min-h-[36px]">{plan.description}</p>
-                <div className="mt-5 flex items-baseline gap-1">
-                  <span className="text-[11px] font-semibold text-[#7a8fb0]">{plan.currency}</span>
-                  <span className="text-4xl font-bold text-[#0c1e3c]">
-                    {billing === 'monthly' ? plan.price_monthly : Math.round(plan.price_annual / 12)}
-                  </span>
-                  <span className="text-[12px] text-[#7a8fb0]">/mo</span>
-                </div>
-                {billing === 'annual' && (
-                  <p className="text-[10px] text-[#c9a84c] font-semibold mt-1">Billed {plan.currency} {plan.price_annual}/year</p>
-                )}
-                <div className="my-5 spatial-divider" />
-                <ul className="space-y-2.5">
-                  {plan.features.map((f, idx) => (
-                    <li key={idx} className="flex items-start gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[#c9a84c] flex-shrink-0 mt-0.5" />
-                      <span className="text-[12px] text-[#3a4a66]">{f}</span>
-                    </li>
-                  ))}
-                </ul>
-                <Button
-                  onClick={() => onSignUp?.()}
-                  className={`w-full mt-6 rounded-xl h-11 text-[13px] font-bold ${plan.is_popular ? 'bg-gradient-to-br from-[#c9a84c] to-[#a88832] text-[#0c1e3c] hover:from-[#dfc475] hover:to-[#c9a84c] spatial-depth-1' : 'bg-[#0c1e3c] text-white hover:bg-[#1a3358]'}`}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-7 items-stretch">
+            {plans.map((plan, i) => {
+              const Icon = PRICING_ICONS[plan.slug] ?? Sparkles;
+              const popular = plan.is_popular;
+              return (
+                <div
+                  key={plan.id}
+                  className={`bento-cell liquid-glass-sweep-host glass-hover spatial-rise relative overflow-hidden p-7 lg:p-8 ${popular ? 'liquid-glass-gold bento-sparkle ring-1 ring-[#c9a84c]/40 spatial-depth-glow lg:-translate-y-3' : 'liquid-glass spatial-depth-2'}`}
+                  style={{ animationDelay: `${i * 0.1}s` }}
                 >
-                  Get Started
-                  <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
-                </Button>
-              </div>
-            ))}
+                  <span className="liquid-glass-sweep" aria-hidden="true" />
+                  {/* Ambient orb inside card */}
+                  <div className={`bento-orb ${popular ? 'bento-orb-gold' : 'bento-orb-navy'}`} style={{ top: '-40px', right: '-40px' }} />
+
+                  {/* Popular badge — glass pill with sparkle */}
+                  {popular && (
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 inline-flex items-center gap-1.5 liquid-glass-gold px-3.5 py-1 rounded-full spatial-depth-2 ring-1 ring-[#c9a84c]/50">
+                      <Sparkles className="w-3 h-3 text-[#8a6e28]" />
+                      <span className="text-[10px] font-bold tracking-[0.12em] text-[#0c1e3c]">MOST POPULAR</span>
+                    </div>
+                  )}
+
+                  {/* Header: icon tile + plan name */}
+                  <div className="flex items-center gap-3 mb-4 relative z-[2]">
+                    <div className="bento-icon !rounded-xl flex-shrink-0">
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-lg font-bold text-[#0c1e3c] tracking-tight leading-tight">{plan.name}</h3>
+                      <span className={`bento-chip ${popular ? 'bento-chip-gold' : ''} mt-1`}>PLAN {String(i + 1).padStart(2, '0')}</span>
+                    </div>
+                  </div>
+
+                  <p className="text-[12.5px] text-[#3a4a66] min-h-[38px] leading-relaxed relative z-[2]">{plan.description}</p>
+
+                  {/* Price */}
+                  <div className="mt-5 flex items-baseline gap-1 relative z-[2]">
+                    <span className="text-[12px] font-semibold text-[#7a8fb0]">{plan.currency}</span>
+                    <span className="text-4xl lg:text-[44px] font-bold text-[#0c1e3c] tracking-tight">
+                      {billing === 'monthly' ? plan.price_monthly : Math.round(plan.price_annual / 12)}
+                    </span>
+                    <span className="text-[13px] text-[#7a8fb0] font-medium">/mo</span>
+                  </div>
+                  {billing === 'annual' ? (
+                    <p className="text-[11px] text-[#a88832] font-semibold mt-1.5 relative z-[2]">Billed {plan.currency} {plan.price_annual}/year</p>
+                  ) : (
+                    <p className="text-[11px] text-[#7a8fb0] mt-1.5 relative z-[2]">Billed monthly · cancel anytime</p>
+                  )}
+
+                  {/* Gold divider */}
+                  <div className="divider-gold w-12 my-5 relative z-[2]" />
+
+                  {/* Features */}
+                  <ul className="space-y-2.5 relative z-[2]">
+                    {plan.features.map((f, idx) => (
+                      <li key={idx} className="flex items-start gap-2.5">
+                        <span className={`mt-0.5 flex-shrink-0 w-4 h-4 rounded-full flex items-center justify-center ${popular ? 'bg-[#c9a84c]/20' : 'bg-[#0c1e3c]/8'}`}>
+                          <CheckCircle2 className={`w-3 h-3 ${popular ? 'text-[#a88832]' : 'text-[#0c1e3c]'}`} />
+                        </span>
+                        <span className="text-[12.5px] text-[#3a4a66] leading-snug">{f}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  {/* CTA */}
+                  <Button
+                    onClick={() => onSignUp?.()}
+                    className={`w-full mt-7 rounded-xl h-11 text-[13px] font-bold relative z-[2] ${popular ? 'bg-gradient-to-br from-[#c9a84c] to-[#a88832] text-[#0c1e3c] hover:from-[#dfc475] hover:to-[#c9a84c] spatial-depth-1' : 'bg-[#0c1e3c] text-white hover:bg-[#1a3358]'}`}
+                  >
+                    Get Started
+                    <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
+                  </Button>
+
+                  {/* Footer microcopy */}
+                  <div className="mt-3.5 flex items-center justify-center gap-1.5 relative z-[2]">
+                    <Lock className="w-3 h-3 text-[#7a8fb0]" />
+                    <span className="text-[10px] text-[#7a8fb0] tracking-wide">POPIA-compliant · secure checkout</span>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

@@ -41,6 +41,20 @@ The platform is **dual-mode by design**: it runs in a reduced "not configured" m
 - **Secondary:** South African SMBs (5–200 employees) needing ongoing labour-law, contract, and compliance support without an in-house legal team.
 - **Tertiary:** Independent SA law firms and legal-advisor practices (1–20 staff) needing a modern, POPIA-compliant practice management system without the cost of enterprise tools (Lexis Affinity, GhostPractice, AJS).
 
+### 1.5 Design Language
+
+The product's visual identity is built on a three-pillar design system authored in `src/app/globals.css` and applied consistently across the marketing surface (`LandingPage.tsx`), the auth surface (`LoginScreen.tsx`), and the in-app workbench (`HomePageClient.tsx`). The palette is **navy + gold** (navy `#0c1e3c`, navy-light `#132d52`, navy-dark `#081428`, gold `#c9a84c`, gold-light `#dfc475`, gold-dark `#a88832`).
+
+| Pillar | Description | Surface treatments |
+|--------|-------------|--------------------|
+| **1. Liquid Glass** | Frosted, translucent surfaces with `backdrop-filter: blur()` + `saturate()`, specular edge sweeps (diagonal sheen on the top edge via `::before`), refraction glows (soft tinted halo via `::after`), and animated aurora-mesh backgrounds (drifting brand-tinted blobs). Three core variants: `liquid-glass` (light surface, white @ 55% alpha), `liquid-glass-dark` (navy surface, used on dark sections), `liquid-glass-gold` (gold-tinted accent surface, used on popular/featured cards). | `liquid-glass`, `liquid-glass-dark`, `liquid-glass-gold`, `liquid-glass-nav`, `liquid-glass-aurora`/`-blob-*`, `liquid-glass-sweep`/`-host`, `liquid-glass-cursor`, `liquid-glass-btn-gold`/`-navy`/`-ghost`, `liquid-glass-input`, `liquid-glass-pill`/`-light`, `liquid-glass-divider`/`-light`, `liquid-glass-footer`, `liquid-glass-scrim`, `liquid-glass-elevated`, `liquid-glass-stat`, `liquid-glass-tabs`, `glass-hover`. |
+| **2. Bento Grid** | Asymmetric responsive grid that reflows 1 → 2 → 4 → 6 columns at `sm`/`lg`/`xl` breakpoints, with varied-weight cells (`bento-sm`/`md`/`lg`/`xl`/`full`, optional `bento-tall`/`tall3` row spans). Each cell uses the `bento-cell` base (rounded 20px, padded, min-height) layered with decorative orbs (`bento-orb-gold`/`-navy`/`-emerald`), gold corner sparkles (`bento-sparkle`), gradient icon tiles (`bento-icon`/`-dark`), and uppercase label chips (`bento-chip`/`-gold`/`-light`). On mobile every cell collapses to full-width so the bento reads top-to-bottom. | `bento-grid`, `bento-sm`/`md`/`lg`/`xl`/`full`, `bento-tall`/`tall3`, `bento-cell`, `bento-orb-gold`/`-navy`/`-emerald`, `bento-sparkle`, `bento-chip`/`-gold`/`-light`, `bento-icon`/`-dark`. |
+| **3. Spatial UI** | Layered depth system that gives the UI a parallax-scene, 3D feel. Four z-axis depth shadows (`spatial-depth-1..4`), a gold-edged glow shadow for featured elements (`spatial-depth-glow`), floating ambient orbs (`spatial-orb-gold`/`-navy`/`-ember`/`-teal` with `spatial-float`/`-slow`/`-delayed`), perspective scenes (`spatial-scene` + `spatial-3d` + `spatial-tilt`), cursor-follow specular highlights (`spatial-light`), sheen sweeps on hover (`spatial-sheen`), rise-in entrance animations (`spatial-rise`/`-pop`), and combined glass+depth panels (`spatial-glass`/`-dark`, `spatial-bento`, `spatial-nav`). The `glass-hover` utility lifts any glass cell by 3px on hover with an easing shadow bloom. | `spatial-depth-1..4`/`-glow`, `spatial-float`/`-slow`/`-delayed`, `spatial-scene`, `spatial-3d`, `spatial-tilt`, `spatial-parallax`, `spatial-light`, `spatial-orb`/`-gold`/`-navy`/`-ember`/`-teal`, `spatial-glass`/`-dark`, `spatial-bento`, `spatial-sheen`, `spatial-rise`/`-pop`, `spatial-nav`, `spatial-divider`. |
+
+All three pillars ship with `@media (prefers-reduced-motion: reduce)` overrides (float/tilt/sheen/rise animations disabled) and `@supports not (backdrop-filter)` solid-bg fallbacks so the surface degrades gracefully on legacy browsers. Supporting helpers: `gradient-navy` (the 3-stop navy gradient used as the default dark-section background) and `divider-gold` (the 1px gold-fade divider).
+
+The three pillars are most visible on the landing page: the **Showcase Carousel** (`#showcase`) wraps device-mockup slides in a navy gradient backdrop with gold orb ambiance; the **Platform Bento** section is a literal bento grid of `spatial-bento` cells; the **Pricing** section renders plans as `bento-cell` + `spatial-bento` cards with the popular plan upgraded to `spatial-depth-glow` + a `liquid-glass-gold`-style gold gradient treatment.
+
 ---
 
 ## 2. Product Goals & Success Metrics
@@ -265,7 +279,8 @@ Features are grouped by the 10 logical sections of `prisma/schema.prisma`. Statu
 | Password 90-day expiry policy | `User.password_expires_at` field; login route returns `requiresPasswordChange` flag. | Partial — policy enforced at login but no UI to change expired password |
 | Email verification | Auto-set to `true` on local signup (`local-auth.ts:249`). Verification endpoints exist (`/api/auth/verify`, `/api/auth/auto-confirm`) but are not in the critical path. | Partial — auto-verified, no real email round-trip |
 | POPIA consent capture | Mandatory checkbox on signup (`LoginScreen.tsx`); `ConsentLog` row written on signup. | Live | Client |
-| Sign-in / Sign-up screen | Two-panel UI with carousel, POPIA consent, password rules. | Live | All |
+| Sign-in / Sign-up screen | Two-panel UI with rotating hero carousel, POPIA consent capture, and inline password-rules validator. Built on the project's liquid-glass + spatial design language (navy gradient backdrop, gold accents, glass-hover lift). | Live | All |
+| Showcase carousel (landing) | Public homepage section at `#showcase` — a liquid-glass product showcase cycling 5 device-mockup slides (attorney dashboard + 4 mobile-app screens). Auto-rotates every 4.5s with pause-on-hover/focus, prev/next buttons, gold dot indicators, and loop enabled. DB-driven via `GET /api/showcase-slides` with a static fallback. See §4.12. | Live | Guest |
 | Forgot password flow | `/api/auth/forgot-password` + `/api/auth/reset-password` endpoints exist. | **Partial** — endpoints built but **no UI link** from LoginScreen (P0 gap from audit) |
 | Sign-out | Clears JWT cookie + localStorage token + POST `/api/auth/signout`. | Live | All |
 | Clerk (conditional auth) | Env-driven; lazy-loads `@clerk/nextjs` only when `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` is set. | Live (disabled by default) |
@@ -304,7 +319,7 @@ Features are grouped by the 10 logical sections of `prisma/schema.prisma`. Statu
 | Feature | Description | Status | Primary Persona |
 |---------|-------------|--------|-----------------|
 | Pricing plans | Three plans seeded via `prisma/seed.ts`: Civil (R99/mo, R999/yr), Labour (R99/mo, R999/yr, popular), Extensive (R139/mo, R1399/yr). Each has max_cases + max_documents limits. | Live |
-| Plan list / browse | `/api/pricing` (public, no auth). Landing page PricingSection + in-app PricingView. | Live | All |
+| Plan list / browse | `/api/pricing` (public, no auth). Landing-page `PricingSection` (redesigned: liquid-glass pricing cards on a bento grid, monthly/annual billing toggle with −15% annual discount, popular plan rendered with `liquid-glass-gold`-style gold gradient + `spatial-depth-glow`, `glass-hover` lift, `spatial-rise` staggered entrance, `bento-orb-gold` ambient glow) + in-app `PricingView`. | Live | All |
 | Subscription lifecycle | `/api/subscriptions` (GET, POST, PATCH, DELETE). Status: active, past_due, cancelled, expired, trial. Billing cycle: monthly, annual. Trial support via `trial_ends_at`. | Live |
 | PayFast checkout | `/api/payfast/checkout` builds form HTML + signature; client-side redirect to PayFast. | Live | Client |
 | PayFast ITN webhook | `/api/payfast/notify` receives Instant Transaction Notification, verifies signature, activates subscription. | Live (with P1 gap: PII logged to stdout) |
@@ -395,6 +410,20 @@ The `HomePageClient.tsx` (3,562 lines) hosts 12 views switched via `currentView`
 | **Sales Portal** | Admin, Attorney, MD | Leads (with convert), Pricing, Subscription | Partial — `/api/sales` endpoint exists, no dedicated UI |
 | **HR Portal** | HR Manager | Staff records, employment data, audit logs | Partial — `/api/hr` endpoint exists, no dedicated UI |
 | **Management Portal** | MD, Admin, Systems Admin, Senior Partner | Analytics, Org Structure, Staff Portal, Communications Settings, Audit Logs | Partial — `/api/management` endpoint exists; Analytics view has dead "Generate Report" + "Export" buttons (P1 gap); no audit-log viewer UI |
+
+### 4.12 Landing Page Marketing Surface
+
+The public homepage (`LandingPage.tsx`, rendered when `isAuthenticated=false`) is the primary acquisition surface. It is composed of stacked sections that all apply the three-pillar design language (§1.5):
+
+| Section | Anchor | Description | Status | Primary Persona |
+|---------|--------|-------------|--------|-----------------|
+| Hero | `#hero` | Navy-gradient hero with headline, sub-headline, dual CTAs ("Free AI Intake" + "Sign In"), and ambient spatial orbs. | Live | Guest |
+| Platform bento | `#platform` | `bento-grid` of `spatial-bento` cells showcasing platform capabilities (AI intake, cases, documents, comms, etc.) with `bento-icon` tiles, `bento-chip-gold` labels, and `bento-orb-gold` glows. | Live | Guest |
+| **Showcase carousel** | `#showcase` | Liquid-glass product showcase cycling 5 device-mockup slides — the attorney dashboard (landscape, 16:10) plus 4 mobile-app screens (portrait, 9:16). Built on shadcn `Carousel` (embla-carousel-react). Auto-rotates every 4.5s with pause-on-hover/focus, prev/next buttons (gold), gold progress-bar dot indicators, and `loop: true`. Slide content (title, subtitle, image, CTA) is DB-driven via `GET /api/showcase-slides` (`ShowcaseSlide` model) with a static fallback to the orphaned `/images/campaign/*` assets. | Live | Guest |
+| AI intake | `#intake` | Public AI intake form — name, email, phone, case type (11 categories), case description, urgency. POSTs to `/api/ai/intake` and returns a merit assessment inline. | Live | Guest |
+| AI chat | `#ask-ai` | Floating AI chat widget for anonymous questions. POSTs to `/api/ai/chat`. | Live | Guest |
+| **Pricing (redesigned)** | `#pricing` | Three pricing plans in a `bento-grid` of `bento-cell` + `spatial-bento` cards. Monthly/annual billing toggle (annual = −15%) in a `spatial-glass` pill. Popular plan (`Labour`) is upgraded to `bento-lg` + `bento-tall` with a `liquid-glass-gold`-style gold gradient treatment, `spatial-depth-glow` shadow, `spatial-sheen` hover sweep, and a "MOST POPULAR" gold pill badge. Cards lift on `glass-hover` and rise in with a staggered `spatial-rise` entrance. Live data from `/api/pricing`. | Live | Guest, Client |
+| Articles | `#articles` | `bento-grid` of published `LegalArticle` rows with category chip, reading time, and a ReactMarkdown reader modal. | Live | Guest |
 
 ---
 
@@ -574,6 +603,8 @@ The three plans are seeded by `prisma/seed.ts` (lines 44–100) and must match t
 | `civil_legal_plan` | Civil Legal Plan | R99 | R999 | No | 10 | 50 | 1 |
 | `labour_legal_plan` | Labour Legal Plan | R99 | R999 | **Yes** | 10 | 50 | 2 |
 | `extensive_plan` | Extensive Plan | R139 | R1,399 | No | 50 | 999 | 3 |
+
+> **Pricing UI presentation:** On the landing page (`#pricing`), the three plans render as `bento-cell` + `spatial-bento` cards in a `bento-grid`. The popular plan (`Labour`) is rendered as a `bento-lg` + `bento-tall` cell with a `liquid-glass-gold`-style gold gradient treatment, `spatial-depth-glow` shadow, `spatial-sheen` hover sweep, and a gold "MOST POPULAR" pill badge. A monthly/annual billing toggle (annual = −15%) sits in a `spatial-glass` pill above the grid; cards lift on `glass-hover` and rise in with a staggered `spatial-rise` entrance. The in-app `PricingView` (for authenticated users) uses a separate `PLAN_STYLES` map for its styling.
 
 ### 7.2 Plan Features (per `prisma/seed.ts`)
 

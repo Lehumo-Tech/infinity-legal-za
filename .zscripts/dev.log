@@ -7575,3 +7575,303 @@ Use 'kill 1188' to stop it.
  GET /api/articles?limit=6 200 in 32ms (compile: 16ms, proxy.ts: 7ms, render: 8ms)
  GET /api/pricing 200 in 61ms (compile: 24ms, proxy.ts: 19ms, render: 19ms)
  GET /api/articles?limit=6 200 in 72ms (compile: 28ms, proxy.ts: 21ms, render: 23ms)
+ GET / 200 in 58ms (compile: 3ms, proxy.ts: 3ms, render: 52ms)
+ GET / 200 in 57ms (compile: 7ms, proxy.ts: 4ms, render: 45ms)
+ GET / 200 in 55ms (compile: 5ms, proxy.ts: 4ms, render: 46ms)
+ GET /api/auth/profile 401 in 14ms (compile: 3ms, proxy.ts: 5ms, render: 6ms)
+ GET /api/articles?limit=6 200 in 19ms (compile: 5ms, proxy.ts: 6ms, render: 7ms)
+ GET /api/pricing 200 in 23ms (compile: 12ms, proxy.ts: 6ms, render: 5ms)
+ GET /api/pricing 200 in 18ms (compile: 6ms, proxy.ts: 5ms, render: 6ms)
+ GET /api/articles?limit=6 200 in 22ms (compile: 10ms, proxy.ts: 7ms, render: 5ms)
+✓ Compiled in 252ms
+ GET / 200 in 173ms (compile: 60ms, proxy.ts: 44ms, render: 69ms)
+ GET / 200 in 29ms (compile: 4ms, proxy.ts: 4ms, render: 21ms)
+ GET / 200 in 27ms (compile: 3ms, proxy.ts: 5ms, render: 19ms)
+ GET / 200 in 33ms (compile: 5ms, proxy.ts: 4ms, render: 25ms)
+⚠ Fast Refresh had to perform a full reload when ./node_modules/next/dist/shared/lib/router/router.js changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ GET / 200 in 431ms (compile: 3ms, proxy.ts: 4ms, render: 425ms)
+ GET / 200 in 126ms (compile: 7ms, proxy.ts: 13ms, render: 106ms)
+ GET / 200 in 28ms (compile: 3ms, proxy.ts: 5ms, render: 20ms)
+ GET /api/auth/profile 401 in 65ms (compile: 49ms, proxy.ts: 4ms, render: 12ms)
+ GET /api/articles?limit=6 200 in 109ms (compile: 43ms, proxy.ts: 8ms, render: 58ms)
+ GET /api/pricing 200 in 107ms (compile: 89ms, proxy.ts: 7ms, render: 11ms)
+ GET /api/articles?limit=6 200 in 17ms (compile: 5ms, proxy.ts: 4ms, render: 8ms)
+ GET /api/pricing 200 in 24ms (compile: 3ms, proxy.ts: 16ms, render: 5ms)
+✓ Compiled in 201ms
+Showcase slides list error: TypeError: Cannot read properties of undefined (reading 'findMany')
+    at GET (src/app/api/showcase-slides/route.ts:16:43)
+  14 | export async function GET() {
+  15 |   try {
+> 16 |     const slides = await db.showcaseSlide.findMany({
+     |                                           ^
+  17 |       where: { is_active: true },
+  18 |       orderBy: [{ sort_order: 'asc' }, { created_at: 'asc' }],
+  19 |       select: {
+ GET /api/showcase-slides 500 in 284ms (compile: 146ms, proxy.ts: 33ms, render: 105ms)
+Showcase slides list error: TypeError: Cannot read properties of undefined (reading 'findMany')
+    at GET (src/app/api/showcase-slides/route.ts:16:43)
+  14 | export async function GET() {
+  15 |   try {
+> 16 |     const slides = await db.showcaseSlide.findMany({
+     |                                           ^
+  17 |       where: { is_active: true },
+  18 |       orderBy: [{ sort_order: 'asc' }, { created_at: 'asc' }],
+  19 |       select: {
+ GET /api/showcase-slides 500 in 142ms (compile: 41ms, proxy.ts: 4ms, render: 97ms)
+ GET / 200 in 84ms (compile: 4ms, proxy.ts: 5ms, render: 75ms)
+ GET / 200 in 46ms (compile: 3ms, proxy.ts: 4ms, render: 39ms)
+ GET /api/auth/profile 401 in 14ms (compile: 3ms, proxy.ts: 4ms, render: 6ms)
+ GET /api/articles?limit=6 200 in 15ms (compile: 3ms, proxy.ts: 5ms, render: 7ms)
+ GET /api/pricing 200 in 12ms (compile: 3ms, proxy.ts: 4ms, render: 6ms)
+ GET /api/articles?limit=6 200 in 14ms (compile: 3ms, proxy.ts: 4ms, render: 7ms)
+ GET /api/pricing 200 in 20ms (compile: 3ms, proxy.ts: 3ms, render: 14ms)
+✓ Compiled in 325ms
+Showcase slides list error: TypeError: Cannot read properties of undefined (reading 'findMany')
+    at GET (src/app/api/showcase-slides/route.ts:16:43)
+  14 | export async function GET() {
+  15 |   try {
+> 16 |     const slides = await db.showcaseSlide.findMany({
+     |                                           ^
+  17 |       where: { is_active: true },
+  18 |       orderBy: [{ sort_order: 'asc' }, { created_at: 'asc' }],
+  19 |       select: {
+ GET /api/showcase-slides 500 in 88ms (compile: 23ms, proxy.ts: 3ms, render: 62ms)
+✓ Compiled in 311ms
+Showcase slides list error: TypeError: Cannot read properties of undefined (reading 'findMany')
+    at GET (src/app/api/showcase-slides/route.ts:16:43)
+  14 | export async function GET() {
+  15 |   try {
+> 16 |     const slides = await db.showcaseSlide.findMany({
+     |                                           ^
+  17 |       where: { is_active: true },
+  18 |       orderBy: [{ sort_order: 'asc' }, { created_at: 'asc' }],
+  19 |       select: {
+ GET /api/showcase-slides 500 in 120ms (compile: 48ms, proxy.ts: 4ms, render: 68ms)
+Showcase slides list error: TypeError: Cannot read properties of undefined (reading 'findMany')
+    at GET (src/app/api/showcase-slides/route.ts:16:43)
+  14 | export async function GET() {
+  15 |   try {
+> 16 |     const slides = await db.showcaseSlide.findMany({
+     |                                           ^
+  17 |       where: { is_active: true },
+  18 |       orderBy: [{ sort_order: 'asc' }, { created_at: 'asc' }],
+  19 |       select: {
+ GET /api/showcase-slides 500 in 102ms (compile: 28ms, proxy.ts: 3ms, render: 71ms)
+[db.ts] evaluated {
+  cachedIsStale: false,
+  currentSchemaMtime: 1785919591050.8213,
+  cachedMtime: 1785919591050.8213,
+  hasShowcaseSlide: false,
+  hasLegalArticle: true,
+  dbKeys: []
+}
+Showcase slides list error: TypeError: Cannot read properties of undefined (reading 'findMany')
+    at GET (src/app/api/showcase-slides/route.ts:16:43)
+  14 | export async function GET() {
+  15 |   try {
+> 16 |     const slides = await db.showcaseSlide.findMany({
+     |                                           ^
+  17 |       where: { is_active: true },
+  18 |       orderBy: [{ sort_order: 'asc' }, { created_at: 'asc' }],
+  19 |       select: {
+ GET /api/showcase-slides 500 in 82ms (compile: 28ms, proxy.ts: 3ms, render: 51ms)
+Persisting failed: Unable to write SST file 00000329.sst
+
+Caused by:
+    No such file or directory (os error 2)
+⨯ Error: ENOENT: no such file or directory, open '/home/z/my-project/.next/dev/server/app/api/showcase-slides/[__metadata_id__]/route/app-paths-manifest.json'
+    at ignore-listed frames {
+  errno: -2,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: '/home/z/my-project/.next/dev/server/app/api/showcase-slides/[__metadata_id__]/route/app-paths-manifest.json'
+}
+
+thread 'tokio-runtime-worker' (6630) panicked at /build/turbopack/crates/turbo-tasks-backend/src/backend/operation/mod.rs:156:17:
+Failed to restore task data (corrupted database or bug): Meta for BeforeResolvePluginCondition::matches (TaskId 405677))
+
+Caused by:
+    0: Looking up data for TaskId 405677 from database failed
+    1: Unable to open static sorted file referenced from 00000195.meta
+    2: Unable to open static sorted file 00000186.sst
+    3: No such file or directory (os error 2)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'tokio-runtime-worker' (6531) panicked at /build/turbopack/crates/turbo-tasks-backend/src/backend/operation/mod.rs:156:17:
+Failed to restore task data (corrupted database or bug): Meta for FileSource::new_with_query_and_fragment (TaskId 405681))
+
+Caused by:
+    0: Looking up data for TaskId 405681 from database failed
+    1: Unable to open static sorted file referenced from 00000326.meta
+    2: Unable to open static sorted file 00000323.sst
+    3: No such file or directory (os error 2)
+⨯ ./_
+Module not found: Can't resolve 'next/dist/client/next-dev-turbopack.js'
+Failed to restore task data (corrupted database or bug): Meta for BeforeResolvePluginCondition::matches (TaskId 405677))
+
+Debug info:
+- Execution of <ModuleAssetContext as AssetContext>::resolve_asset failed
+- Execution of resolve failed
+- Failed to restore task data (corrupted database or bug): Meta for BeforeResolvePluginCondition::matches (TaskId 405677))
+  
+  Caused by:
+      0: Looking up data for TaskId 405677 from database failed
+      1: Unable to open static sorted file referenced from 00000195.meta
+      2: Unable to open static sorted file 00000186.sst
+      3: No such file or directory (os error 2)
+Import map: aliased to module 'next' with subpath '/dist/client/next-dev-turbopack.js' inside of [project]/
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+-----
+[1m[31mFATAL[39m[0m: An unexpected Turbopack error occurred. A panic log has been written to /tmp/next-panic-de8930138e0252f318a71e9b009920d2.log.
+
+To help make Turbopack better, report this error by clicking here: https://github.com/vercel/next.js/discussions/new?category=turbopack-error-report&title=Turbopack%20Error%3A%20content%20is%20not%20available%20as%20task%20execution%20failed&body=Turbopack%20version%3A%20%60731ace46%60%0ANext.js%20version%3A%20%600.0.0%60%0A%0AError%20message%3A%0A%60%60%60%0ATurbopack%20Error%3A%20content%20is%20not%20available%20as%20task%20execution%20failed%0A%60%60%60&labels=Turbopack,Turbopack%20Panic%20Backtrace
+-----
+
+⨯ Error: ENOENT: no such file or directory, open '/home/z/my-project/.next/dev/server/pages/_app/build-manifest.json'
+    at ignore-listed frames {
+  errno: -2,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: '/home/z/my-project/.next/dev/server/pages/_app/build-manifest.json'
+}
+⨯ ./_
+Module not found: Can't resolve 'next/dist/client/next-dev-turbopack.js'
+Failed to restore task data (corrupted database or bug): Meta for BeforeResolvePluginCondition::matches (TaskId 405677))
+
+Debug info:
+- Execution of <ModuleAssetContext as AssetContext>::resolve_asset failed
+- Execution of resolve failed
+- Failed to restore task data (corrupted database or bug): Meta for BeforeResolvePluginCondition::matches (TaskId 405677))
+  
+  Caused by:
+      0: Looking up data for TaskId 405677 from database failed
+      1: Unable to open static sorted file referenced from 00000195.meta
+      2: Unable to open static sorted file 00000186.sst
+      3: No such file or directory (os error 2)
+Import map: aliased to module 'next' with subpath '/dist/client/next-dev-turbopack.js' inside of [project]/
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+Error: ENOENT: no such file or directory, open '/home/z/my-project/.next/dev/server/app/api/showcase-slides/[__metadata_id__]/route/app-paths-manifest.json'
+    at ignore-listed frames {
+  errno: -2,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: '/home/z/my-project/.next/dev/server/app/api/showcase-slides/[__metadata_id__]/route/app-paths-manifest.json'
+}
+✓ Compiled in 37ms
+⨯ ./_
+Module not found: Can't resolve 'next/dist/client/next-dev-turbopack.js'
+Failed to restore task data (corrupted database or bug): Meta for BeforeResolvePluginCondition::matches (TaskId 405677))
+
+Debug info:
+- Execution of <ModuleAssetContext as AssetContext>::resolve_asset failed
+- Execution of resolve failed
+- Failed to restore task data (corrupted database or bug): Meta for BeforeResolvePluginCondition::matches (TaskId 405677))
+  
+  Caused by:
+      0: Looking up data for TaskId 405677 from database failed
+      1: Unable to open static sorted file referenced from 00000195.meta
+      2: Unable to open static sorted file 00000186.sst
+      3: No such file or directory (os error 2)
+Import map: aliased to module 'next' with subpath '/dist/client/next-dev-turbopack.js' inside of [project]/
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+Error: ENOENT: no such file or directory, open '/home/z/my-project/.next/dev/server/pages/_app/build-manifest.json'
+    at ignore-listed frames {
+  errno: -2,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: '/home/z/my-project/.next/dev/server/pages/_app/build-manifest.json'
+}
+✓ Compiled in 56ms
+Persisting failed: Another write batch or compaction is already active (Only a single write operations is allowed at a time)
+
+thread 'tokio-runtime-worker' (6531) panicked at /build/turbopack/crates/turbo-tasks-backend/src/backend/operation/mod.rs:156:17:
+Failed to restore task data (corrupted database or bug): Data for AppEndpoint::output (TaskId 405708))
+
+Caused by:
+    0: Looking up data for TaskId 405708 from database failed
+    1: Unable to open static sorted file referenced from 00000194.meta
+    2: Unable to open static sorted file 00000189.sst
+    3: No such file or directory (os error 2)
+○ Compiling /api/health ...
+⨯ Error: ENOENT: no such file or directory, open '/home/z/my-project/.next/dev/server/app/page/build-manifest.json'
+    at ignore-listed frames {
+  errno: -2,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: '/home/z/my-project/.next/dev/server/app/page/build-manifest.json'
+}
+
+-----
+[1m[31mFATAL[39m[0m: An unexpected Turbopack error occurred. A panic log has been written to /tmp/next-panic-de8930138e0252f318a71e9b009920d2.log.
+
+To help make Turbopack better, report this error by clicking here: https://github.com/vercel/next.js/discussions/new?category=turbopack-error-report&title=Turbopack%20Error%3A%20content%20is%20not%20available%20as%20task%20execution%20failed&body=Turbopack%20version%3A%20%60731ace46%60%0ANext.js%20version%3A%20%600.0.0%60%0A%0AError%20message%3A%0A%60%60%60%0ATurbopack%20Error%3A%20content%20is%20not%20available%20as%20task%20execution%20failed%0A%60%60%60&labels=Turbopack,Turbopack%20Panic%20Backtrace
+-----
+
+⨯ ./_
+Module not found: Can't resolve 'next/dist/client/next-dev-turbopack.js'
+Failed to restore task data (corrupted database or bug): Meta for BeforeResolvePluginCondition::matches (TaskId 405677))
+
+Debug info:
+- Execution of <ModuleAssetContext as AssetContext>::resolve_asset failed
+- Execution of resolve failed
+- Failed to restore task data (corrupted database or bug): Meta for BeforeResolvePluginCondition::matches (TaskId 405677))
+  
+  Caused by:
+      0: Looking up data for TaskId 405677 from database failed
+      1: Unable to open static sorted file referenced from 00000195.meta
+      2: Unable to open static sorted file 00000186.sst
+      3: No such file or directory (os error 2)
+Import map: aliased to module 'next' with subpath '/dist/client/next-dev-turbopack.js' inside of [project]/
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+Error: ENOENT: no such file or directory, open '/home/z/my-project/.next/dev/server/app/page/build-manifest.json'
+    at ignore-listed frames {
+  errno: -2,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: '/home/z/my-project/.next/dev/server/app/page/build-manifest.json'
+}
+⨯ ./_
+Module not found: Can't resolve 'next/dist/client/next-dev-turbopack.js'
+Failed to restore task data (corrupted database or bug): Meta for BeforeResolvePluginCondition::matches (TaskId 405677))
+
+Debug info:
+- Execution of <ModuleAssetContext as AssetContext>::resolve_asset failed
+- Execution of resolve failed
+- Failed to restore task data (corrupted database or bug): Meta for BeforeResolvePluginCondition::matches (TaskId 405677))
+  
+  Caused by:
+      0: Looking up data for TaskId 405677 from database failed
+      1: Unable to open static sorted file referenced from 00000195.meta
+      2: Unable to open static sorted file 00000186.sst
+      3: No such file or directory (os error 2)
+Import map: aliased to module 'next' with subpath '/dist/client/next-dev-turbopack.js' inside of [project]/
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+Error: ENOENT: no such file or directory, open '/home/z/my-project/.next/dev/server/pages/_app/build-manifest.json'
+    at ignore-listed frames {
+  errno: -2,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: '/home/z/my-project/.next/dev/server/pages/_app/build-manifest.json'
+}
+Persisting failed: Another write batch or compaction is already active (Only a single write operations is allowed at a time)
