@@ -11,10 +11,29 @@
  */
 
 import React from 'react';
+import dynamic from 'next/dynamic';
 import { ThemeProvider } from 'next-themes';
 import { AuthProvider } from '@/hooks/useAuth';
 import { isClerkEnabled, clerkPublishableKey, clerkSignInUrl, clerkSignUpUrl, clerkAfterSignInUrl, clerkAfterSignUpUrl } from '@/lib/clerk-config';
 import { isPostHogEnabled, posthogKey, posthogHost } from '@/lib/posthog-client';
+
+// ============================================
+// Lazy SDK loaders (conditional)
+// ============================================
+// These providers are optional integrations. `next/dynamic` code-splits them
+// so their chunks are ONLY fetched from the server when the integration is
+// actually enabled. A static require() would bake the SDK into the initial
+// bundle (~300KB for Clerk + ~90KB for PostHog) even when disabled — that was
+// a major part of the slow "Loading..." window on first visit.
+const ClerkProviderLazy = dynamic(
+  () => import('@clerk/nextjs').then((m) => m.ClerkProvider),
+  { ssr: false }
+);
+
+const PostHogProviderLazy = dynamic(
+  () => import('posthog-js/react').then((m) => m.PostHogProvider),
+  { ssr: false }
+);
 
 // ============================================
 // Clerk Provider (conditional)
@@ -22,11 +41,8 @@ import { isPostHogEnabled, posthogKey, posthogHost } from '@/lib/posthog-client'
 function ClerkProviderWrapper({ children }: { children: React.ReactNode }) {
   if (!isClerkEnabled) return <>{children}</>;
 
-  // Lazy-load Clerk SDK only when enabled, so it isn't bundled when disabled.
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { ClerkProvider } = require('@clerk/nextjs');
   return (
-    <ClerkProvider
+    <ClerkProviderLazy
       publishableKey={clerkPublishableKey}
       appearance={{
         variables: {
@@ -51,7 +67,7 @@ function ClerkProviderWrapper({ children }: { children: React.ReactNode }) {
       afterSignUpUrl={clerkAfterSignUpUrl}
     >
       {children}
-    </ClerkProvider>
+    </ClerkProviderLazy>
   );
 }
 
@@ -61,11 +77,8 @@ function ClerkProviderWrapper({ children }: { children: React.ReactNode }) {
 function PostHogProviderWrapper({ children }: { children: React.ReactNode }) {
   if (!isPostHogEnabled) return <>{children}</>;
 
-  // Lazy-load PostHog SDK only when enabled, so it isn't bundled when disabled.
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { PostHogProvider } = require('posthog-js/react');
   return (
-    <PostHogProvider
+    <PostHogProviderLazy
       apiKey={posthogKey}
       options={{
         api_host: posthogHost,
@@ -79,14 +92,23 @@ function PostHogProviderWrapper({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
-    </PostHogProvider>
+    </PostHogProviderLazy>
   );
 }
 
 // ============================================
 // Combined App Providers
 // ============================================
-export function AppProviders({ children }: { children: React.ReactNode }) {
+// `initialAuthed` — whether the server saw an auth-token cookie. Passed down
+// to AuthProvider so anonymous visitors get an immediately server-rendered
+// landing page instead of a client-side loading gate (see useAuth.tsx).
+export function AppProviders({
+  children,
+  initialAuthed = false,
+}: {
+  children: React.ReactNode;
+  initialAuthed?: boolean;
+}) {
   return (
     <ThemeProvider
       attribute="class"
@@ -96,7 +118,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     >
       <ClerkProviderWrapper>
         <PostHogProviderWrapper>
-          <AuthProvider>
+          <AuthProvider initialAuthed={initialAuthed}>
             {children}
           </AuthProvider>
         </PostHogProviderWrapper>

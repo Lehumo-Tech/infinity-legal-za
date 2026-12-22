@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
@@ -108,11 +109,18 @@ export const metadata: Metadata = {
   manifest: "/site.webmanifest",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Cookie-presence check for SSR-first auth rendering: when a visitor has no
+  // auth-token cookie, the AuthProvider starts in the resolved "anonymous"
+  // state so the landing page is server-rendered immediately (no client-side
+  // "Loading..." gate while dev-mode JS chunks download). The actual JWT
+  // validation still happens in /api/auth/profile via requireAuth().
+  const cookieStore = await cookies();
+  const hasAuthCookie = !!cookieStore.get("auth-token");
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'LegalService',
@@ -253,7 +261,7 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground`}
       >
-        <AppProviders>
+        <AppProviders initialAuthed={hasAuthCookie}>
           {children}
         </AppProviders>
         <Toaster />

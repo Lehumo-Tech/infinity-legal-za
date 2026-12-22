@@ -490,7 +490,7 @@ export default function HomePageClient() {
             <div className="w-12 h-12 rounded-full border-2 border-[#c9a84c]/20 border-t-[#c9a84c] animate-spin" />
           </div>
           <div className="flex items-center gap-2">
-            <Image src="/logo_legal.png" alt="Infinity Legal SA" width={80} height={45} className="object-contain opacity-60" />
+            <Image src="/logo_legal.png" alt="Infinity Legal SA" width={80} height={45} priority className="object-contain opacity-60" />
           </div>
           <p className="text-slate-400 text-xs tracking-wider uppercase">Loading...</p>
         </div>
@@ -689,8 +689,12 @@ export default function HomePageClient() {
 
       {/* Main content */}
       <main className="flex-1 flex flex-col min-w-0">
-        {/* Top bar */}
-        <header className="glass-nav h-14 flex items-center justify-between px-3 sm:px-6 flex-shrink-0">
+        {/* Top bar — relative z-40 is REQUIRED: .glass-nav's backdrop-filter
+            creates a stacking context. Without an explicit z-index, the
+            dashboard's .glass-dark cards (later in DOM, also stacking contexts
+            from backdrop-filter) paint OVER this header's dropdowns, making
+            the user-menu / Sign Out button unclickable. */}
+        <header className="glass-nav h-14 flex items-center justify-between px-3 sm:px-6 flex-shrink-0 relative z-40">
           <div className="flex items-center gap-3">
             <button onClick={() => setMobileMenuOpen(true)} className="md:hidden p-2 -ml-1 hover:bg-slate-100 rounded-lg transition-colors" aria-label="Open menu">
               <Menu className="w-5 h-5 text-slate-600" />
@@ -785,41 +789,47 @@ export default function HomePageClient() {
             {/* Theme toggle */}
             <ThemeToggle />
             {/* User Avatar Dropdown */}
-            <div className="relative" ref={userMenuRef}>
-              <button
-                onClick={() => { setShowUserMenu(!showUserMenu); setShowNotifications(false); }}
-                className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-slate-100 transition-all duration-200"
-                aria-label="User menu"
-                aria-expanded={showUserMenu}
-              >
-                <Avatar className="w-8 h-8">
-                  <AvatarFallback className="bg-[#c9a84c] text-[#0c1e3c] text-xs font-bold">
-                    {user?.full_name?.split(' ').map(n => n[0]).join('') || 'U'}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="text-sm hidden sm:block text-left">
-                  <div className="font-medium text-[#0c1e3c] text-xs leading-tight">{user?.full_name}</div>
-                  <div className="text-[10px] text-slate-500 leading-tight">{displayRole(user?.role)}</div>
-                </div>
-                <ChevronRight className={`w-3 h-3 text-slate-400 hidden sm:block transition-transform duration-200 ${showUserMenu ? 'rotate-90' : ''}`} />
-              </button>
-              {showUserMenu && (
-                <div className="absolute right-0 top-12 w-56 bg-white border shadow-xl rounded-xl z-50 overflow-hidden animate-scale-in">
-                  <div className="p-3 border-b bg-slate-50/50">
-                    <div className="flex items-center gap-3">
-                      <Avatar className="w-9 h-9">
-                        <AvatarFallback className="bg-[#c9a84c] text-[#0c1e3c] text-xs font-bold">
-                          {user?.full_name?.split(' ').map(n => n[0]).join('') || 'U'}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium text-[#0c1e3c] truncate">{user?.full_name}</div>
-                        <div className="text-[10px] text-slate-500 truncate">{user?.email}</div>
+            {/* AlertDialog.Root wraps the whole dropdown so the dialog stays
+                mounted even when the menu closes. The previous structure had
+                AlertDialog INSIDE the {showUserMenu && ...} block — but its own
+                trigger onClick does setShowUserMenu(false), so the same click
+                that opened the dialog also unmounted it (React batches both
+                state updates into one render) and the dialog could never open. */}
+            <AlertDialog open={showSignOutDialog} onOpenChange={setShowSignOutDialog}>
+              <div className="relative" ref={userMenuRef}>
+                <button
+                  onClick={() => { setShowUserMenu(!showUserMenu); setShowNotifications(false); }}
+                  className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-slate-100 transition-all duration-200"
+                  aria-label="User menu"
+                  aria-expanded={showUserMenu}
+                >
+                  <Avatar className="w-8 h-8">
+                    <AvatarFallback className="bg-[#c9a84c] text-[#0c1e3c] text-xs font-bold">
+                      {user?.full_name?.split(' ').map(n => n[0]).join('') || 'U'}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="text-sm hidden sm:block text-left">
+                    <div className="font-medium text-[#0c1e3c] text-xs leading-tight">{user?.full_name}</div>
+                    <div className="text-[10px] text-slate-500 leading-tight">{displayRole(user?.role)}</div>
+                  </div>
+                  <ChevronRight className={`w-3 h-3 text-slate-400 hidden sm:block transition-transform duration-200 ${showUserMenu ? 'rotate-90' : ''}`} />
+                </button>
+                {showUserMenu && (
+                  <div className="absolute right-0 top-12 w-56 bg-white border shadow-xl rounded-xl z-50 overflow-hidden animate-scale-in">
+                    <div className="p-3 border-b bg-slate-50/50">
+                      <div className="flex items-center gap-3">
+                        <Avatar className="w-9 h-9">
+                          <AvatarFallback className="bg-[#c9a84c] text-[#0c1e3c] text-xs font-bold">
+                            {user?.full_name?.split(' ').map(n => n[0]).join('') || 'U'}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium text-[#0c1e3c] truncate">{user?.full_name}</div>
+                          <div className="text-[10px] text-slate-500 truncate">{user?.email}</div>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="p-1">
-                    <AlertDialog open={showSignOutDialog} onOpenChange={setShowSignOutDialog}>
+                    <div className="p-1">
                       <AlertDialogTrigger asChild>
                         <button
                           onClick={() => setShowUserMenu(false)}
@@ -829,28 +839,28 @@ export default function HomePageClient() {
                           <span>Sign Out</span>
                         </button>
                       </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Sign out?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            You&apos;ll need to sign in again to access your dashboard.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction
-                            className="bg-destructive text-white hover:bg-destructive/90"
-                            onClick={() => { signOut(); setShowUserMenu(false); }}
-                          >
-                            Sign out
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
+                    </div>
                   </div>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Sign out?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    You&apos;ll need to sign in again to access your dashboard.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    className="bg-destructive text-white hover:bg-destructive/90"
+                    onClick={() => { signOut(); setShowUserMenu(false); }}
+                  >
+                    Sign out
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </div>
         </header>
 

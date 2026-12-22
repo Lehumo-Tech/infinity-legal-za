@@ -3809,3 +3809,34 @@ Stage Summary:
 - **PayFast sandbox outage is external** — documented above with evidence; passphrase is now correctly configured for when it recovers.
 - All other flows verified crash-free: homepage, AI chat, AI intake, signup, login-gated dashboard (7 sections).
 - Workaround for the user: the Subscribe button still works — it opens PayFast in a new tab; while PayFast's sandbox is broken that tab shows PayFast's own error, which they can close. Live payments need a real merchant account + production credentials.
+
+---
+Task ID: fix-newtab-forever-loading
+Agent: main (Z.ai Code)
+Task: User reported "when I open in new tab, the loading state takes forever" — the site shows its loading state indefinitely when opened via the preview panel's "Open in New Tab".
+
+Work Log:
+- **Ruled out the server**: PID 1827 alive, `/` → 200 in ~50ms, every API 10-90ms in dev.log. Local load through the gateway (:81) fully rendered in 1.7s (TTFB 272ms, 61 resources, 2.25MB). The hang was client-side.
+- **Root cause — SSR spinner gated on client JS**: `AuthProvider` always initialized `loading: true`, so the server-rendered HTML WAS the "Loading..." spinner (HomePageClient line ~485 gate). The landing page could only appear AFTER: all 61 dev-mode chunks (~2.25MB, `Cache-Control: no-cache, must-revalidate`) downloaded through the external proxy chain → hydration → `/api/auth/profile` → 401 → loading=false. In the warm iframe this takes ~1s; in a fresh tab through the external domain it stretches to tens of seconds of staring at "Loading...".
+- **Fix 1 — SSR-first auth (the core fix)**: root `layout.tsx` now reads the `auth-token` cookie server-side (`next/headers`) and passes `initialAuthed` through `AppProviders` into `AuthProvider`. No cookie → initial state is resolved-anonymous → the LANDING PAGE is server-rendered and streams immediately (content visible at TTFB, JS loads in the background). Cookie present → same as before (brief spinner → profile validation → dashboard). No hydration mismatch (both passes derive from the same cookie).
+- **Fix 2 — skip the guaranteed-401 profile fetch**: the mount effect now checks for ANY credential (server cookie OR localStorage Bearer for the cross-origin iframe case) before calling `/api/auth/profile`; anonymous visitors resolve instantly with ZERO network calls (previously every anonymous load fired 2 pointless 401 profile requests).
+- **Fix 3 — 585KB of dead chunks removed from initial load**: Sentry (~300KB incl. Session Replay), Clerk (~200KB), PostHog (~93KB) chunks all downloaded on first visit even though all three are DISABLED (no DSN/keys). Now: `sentry.client.config.ts` imports `@sentry/nextjs` dynamically inside the DSN guard (chunk fetched only when a DSN exists); Clerk/PostHog providers switched from eagerly-bundled `require()` to `next/dynamic` lazy loaders (chunks fetched only when the integration is enabled). Cold load: 61→48 resources, 2.25MB→1.67MB (−26%), zero sentry/clerk/posthog chunks.
+- **Fix 4 — config leaks**: `.env.local` had `NEXT_PUBLIC_APP_URL=http://localhost:3000` (set during the post-reset rebuild) leaking into `<link rel="canonical" href="http://localhost:3000">` and PayFast return URLs — removed; all consumers fall back to `https://infinitylegal.org` or request-host. Also removed the non-standard `NODE_ENV=development` line.
+- **Fix 5 — LCP**: header logo now uses `priority` (was `loading="eager"`, which next/image ignores for LCP preloading); the Next LCP warning no longer appears.
+- **BONUS BUG 1 — Sign Out was unclickable (pre-existing)**: `header.glass-nav` uses `backdrop-filter` → stacking context without z-index → dashboard `.glass-dark` stat cards (later in DOM, also stacking contexts) painted OVER the header's dropdowns. The user-menu/Sign-Out button was covered by the "R295K REVENUE" card (proven via `elementFromPoint`). Fix: header gets `relative z-40`. Verified clickable.
+- **BONUS BUG 2 — Sign Out dialog could never open (pre-existing)**: the AlertDialog lived INSIDE the `{showUserMenu && ...}` conditional, but its own trigger's onClick does `setShowUserMenu(false)` — the same click that opened the dialog unmounted it (React batches both updates). Fix: restructured so `AlertDialog` (Root) wraps the whole dropdown with `AlertDialogContent` OUTSIDE the conditional; the trigger stays inside the menu. Verified end-to-end: menu → "Sign out?" dialog → confirm → `POST /api/auth/signout` → landing page with Sign In visible.
+- **Verification (Agent Browser, gateway :81)**:
+  - Anonymous cold load: SSR HTML contains the full landing (hero "Your Rights, Reinforced.", nav, Sign In, Get Started) — 0 occurrences of the "Loading..." gate; TTFB 333ms, load 1613ms; no console errors, no hydration mismatches, no page errors.
+  - VLM full-page screenshot: all 9 landing sections rendered (hero, platform features, advisors carousel, AI intake, AI chat, pricing, articles, security, footer).
+  - Login (tidimalo@infinitylegal.org): Welcome-back form → dashboard (Tidimalo + Workbench) ✓; authed reload → brief spinner → dashboard ✓.
+  - Sign Out (after both bonus fixes): menu → dialog → confirm → API called → back to landing ✓.
+  - Cross-origin iframe (preview-panel simulator, :9999 → :81): iframe renders the full landing page (VLM-verified) — panel context benefits from the SSR fix too.
+  - All routes 200: / (87ms), /sign-in (138ms warm), /sign-up, /api/health, /api/pricing.
+- **Lint**: 0 errors (1 pre-existing unrelated warning in ErrorBoundary.tsx).
+- One transient dev.log parse error (`Expected corresponding JSX closing tag for <ClerkProviderLazy>`) was from the mid-edit state of AppProviders during HMR — 287 successful requests after it; resolved by completing the edit.
+
+Stage Summary:
+- **"Forever loading" eliminated for the main scenario**: anonymous visitors now get the real, server-rendered landing page at TTFB — the 1.7MB dev JS bundle loads in the background instead of gating first paint.
+- **26% lighter initial payload** (2.25MB → 1.67MB; Sentry/Clerk/PostHog chunks gone entirely while disabled) — faster time-to-interactive too.
+- **Two pre-existing P1s fixed along the way**: unclickable Sign Out (backdrop-filter stacking) and a sign-out dialog that could never open (self-unmounting AlertDialog).
+- **Config hygiene**: NEXT_PUBLIC_APP_URL leak (canonical/PayFast URLs pointing at localhost) removed.

@@ -77,14 +77,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 // ============================================
 
 /**
- * Fetch the current user from /api/auth/profile.
- *
- * Works in BOTH normal (cookie) and cross-origin iframe (Bearer header) contexts.
- * The global fetch interceptor (installed at module load in auth-fetch.ts) attaches
- * `Authorization: Bearer <token>` automatically when a token is in memory. If the
- * interceptor somehow isn't live, callers can pass `explicitToken` to force the
- * header via withAuthHeader() — this is used by signIn() for the critical
- * post-login profile fetch so it never depends on interceptor timing.
+ * fetchCurrentUser - see header comment in AuthProvider for the SSR-first flow.
  */
 async function fetchCurrentUser(explicitToken?: string): Promise<AuthUser | null> {
   try {
@@ -118,13 +111,38 @@ async function fetchCurrentUser(explicitToken?: string): Promise<AuthUser | null
 // PROVIDER
 // ============================================
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [authState, setAuthState] = useState<AuthState>({
+export function AuthProvider({
+  children,
+  initialAuthed = false,
+}: {
+  children: React.ReactNode;
+  /**
+   * SSR-FIRST AUTH: `true` when the server saw an `auth-token` cookie on the
+   * request. The initial `loading` state derives from this so the two render
+   * passes agree (no hydration mismatch):
+   *
+   *   - Cookie present → loading:true → brief spinner while /api/auth/profile
+   *     validates the JWT, then the workbench/dashboard renders (same as the
+   *     historical behaviour — no "flash of landing page" for logged-in users).
+   *   - No cookie → loading:false + user:null → the LANDING PAGE is rendered
+   *     server-side. Visitors see real content immediately in the streamed
+   *     HTML instead of a client-only "Loading..." spinner that waits for the
+   *     full dev-mode JS bundle to download (that was the "loading takes
+   *     forever" bug when opening the site in a fresh tab).
+   *
+   * The cookie is httpOnly, so the client can't read it directly — that's why
+   * the server passes its presence down as a prop (root layout reads it via
+   * next/headers cookies()). Actual JWT validation still happens exclusively
+   * in requireAuth() on the API side.
+   */
+  initialAuthed?: boolean;
+}) {
+  const [authState, setAuthState] = useState<AuthState>(() => ({
     user: null,
     accessToken: null,
-    loading: true,
+    loading: initialAuthed,
     error: null,
-  });
+  }));
   const initializedRef = useRef(false);
 
   // On mount: install the cross-origin fetch interceptor (attaches Bearer token
@@ -136,6 +154,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     installAuthFetch();
     let cancelled = false;
     (async () => {
+      // Only spend a network round-trip on /api/auth/profile when there is a
+      // credential that could possibly authenticate: a server-seen auth cookie
+      // OR a locally stored Bearer token (cross-origin iframe case). Anonymous
+      // visitors resolve to the logged-out state instantly with zero requests
+      // (previously every anonymous page load fired a guaranteed-401 profile
+      // fetch while the loading spinner ran).
+      const hasLocalToken = !!getStoredToken();
+      if (!initialAuthed && !hasLocalToken) {
+        if (cancelled) return;
+        setAuthState({ user: null, accessToken: null, loading: false, error: null });
+        initializedRef.current = true;
+        return;
+      }
       const user = await fetchCurrentUser();
       if (cancelled) return;
       setAuthState({
@@ -159,7 +190,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, []);
+  }, [initialAuthed]);
 
   // ============================================
   // SIGN IN — calls /api/auth/login which sets the auth-token cookie

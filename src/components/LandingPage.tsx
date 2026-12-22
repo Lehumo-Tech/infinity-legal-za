@@ -163,7 +163,7 @@ export function LandingPage({ onLoginClick, onSignUp, isAuthenticated, onBackToD
           <div ref={navRef} className={`spatial-nav spatial-light rounded-2xl px-4 sm:px-6 py-3 flex items-center justify-between transition-all duration-500 ${scrolled ? 'spatial-depth-2' : 'spatial-depth-1'}`}>
             {/* Brand */}
             <a href="#" className="flex items-center group">
-              <Image src="/logo_legal.png" alt="Infinity Legal SA" width={92} height={52} loading="eager" className="rounded-lg object-contain ring-1 ring-black/5 group-hover:scale-105 transition-transform" />
+              <Image src="/logo_legal.png" alt="Infinity Legal SA" width={92} height={52} priority className="rounded-lg object-contain ring-1 ring-black/5 group-hover:scale-105 transition-transform" />
             </a>
 
             {/* Desktop nav */}
