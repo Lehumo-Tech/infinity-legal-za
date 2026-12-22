@@ -3082,10 +3082,15 @@ function PricingView({
       const data = await res.json();
 
       if (data.success && data.data) {
-        // Create and submit hidden form to PayFast
+        // Create and submit hidden form to PayFast.
+        // Opens in a NEW TAB (target="_blank") so the app session stays intact —
+        // if the payment provider is unreachable or errors (e.g. PayFast sandbox
+        // outages), the user's app/view is never replaced by the provider's
+        // error page. They simply close the tab and return to the app.
         const form = document.createElement('form');
         form.method = 'POST';
         form.action = data.data.payfastUrl;
+        form.target = '_blank';
         Object.entries(data.data.formData).forEach(([key, value]) => {
           const input = document.createElement('input');
           input.type = 'hidden';
@@ -3095,6 +3100,9 @@ function PricingView({
         });
         document.body.appendChild(form);
         form.submit();
+        toast.success('Payment page opened in a new tab', {
+          description: 'Complete your payment there, then return to this tab.',
+        });
       } else {
         const errorMsg = data.error?.message || data.error || 'Failed to initiate payment';
         if (res.status === 409) {

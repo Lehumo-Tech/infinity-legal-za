@@ -3783,3 +3783,29 @@ Stage Summary:
 - **"No content" preview fixed**: the panel can now iframe the app. The app was always serving full 46KB HTML — the panel's iframe was fetching it and then refusing to render it due to `X-Frame-Options: SAMEORIGIN` + a too-narrow `frame-ancestors`.
 - **Production security unchanged**: strict frame-ancestors allow-list + X-Frame-Options still applied when NODE_ENV != development. Dev-only relaxation is safe (local sandbox preview).
 - **User action**: refresh the preview panel (or click "Open in New Tab") to see the site.
+
+---
+Task ID: fix-crashed-preview
+Agent: main (Z.ai Code)
+Task: User reported "crashed" — hunted down the actual crash through the full app surface.
+
+Work Log:
+- **Ruled out server death**: PID 1827 (same process since launch, 24+ min uptime at check). `/` → 200, health healthy, zero 5xx in dev.log, no stack traces. The preview panel WAS rendering (user's browser executed client JS — /api/auth/profile, showcase, pricing, articles all called after page loads).
+- **Ruled out client crashes on main flows via Agent Browser e2e**: homepage render ✓, AI chat (POST /api/ai/chat 200, full LLM answer) ✓, auth signup (dialog + POPIA consent → account created → dashboard) ✓, ALL 7 dashboard sections (My Cases, Consultations, My Documents, My Tasks, Messages, Subscribe, Workbench) ✓ zero errors, AI intake form end-to-end (urgency + consents → "AI Analysis Complete") ✓.
+- **FOUND THE CRASH — Subscribe flow → PayFast**: clicked "Subscribe to Civil Legal Plan" → app navigated the WHOLE preview panel to `https://sandbox.payfast.co.za/eng/process`, which returned **"Error: 400 Bad Request — Unfortunately we could not process your transaction. There was a problem with: Internal Server Error"**. From the user's perspective the app is replaced by an external error page with no way back = "crashed".
+- **Diagnosed the PayFast failure** (4 test scripts, now deleted):
+  1. App's signature generation is CORRECT (verified against PayFast docs PHP reference — sorted keys, urlencode values, passphrase appended, MD5).
+  2. Added the officially-documented test passphrase `jt7NOE43FZPn` (from developers.payfast.co.za — "for Subscriptions a passphrase is REQUIRED in your signature") to .env.local → still 400.
+  3. Tested public vs localhost URLs, with/without subscription fields, browser-like headers, sandbox session cookie — ALL 400.
+  4. **Decisive**: PayFast's OWN official docs example form (merchant 10000100/46f0cd694581a, minimal, no signature), submitted from a REAL BROWSER with a sandbox session cookie → **same 400 ISE**. Also: an invalid-length key gets a clean descriptive validation error, but ANY 13-char key (wrong or right) with merchant 10000100 → ISE.
+  → **Conclusion: PayFast's SANDBOX is currently broken for the documented test merchant — PayFast-side issue.** Nothing in our code can fix their side. The live URL (www.payfast.co.za/eng/process) additionally 403-blocks server-side requests (WAF).
+- **Fixed the crash experience** (the real bug WE owned): both `PaymentWall.tsx` and `HomePageClient.tsx` auto-submitted the PayFast form in the CURRENT page, replacing the app with the provider's error page. Fix: `form.target = '_blank'` — PayFast now opens in a NEW TAB; the app session/view stays intact; if the provider errors, the user closes the tab and returns to a working app. Added a toast: "Payment page opened in a new tab — Complete your payment there, then return to this tab."
+- **Verified the fix end-to-end**: cleaned the trial subscription the first test created (script deleted after use), clicked Subscribe → Civil Legal Plan: browser now has [t1] app on localhost:81 (untouched) + [t2] sandbox.payfast.co.za — the provider's error lives in its own tab, NOT in the app. App reloaded cleanly afterward, zero page errors.
+- **Config change**: `.env.local` — `PAYFAST_PASSPHRASE=jt7NOE43FZPn` (official public test passphrase; comment on its own line so no value pollution). Signature will validate when PayFast fixes their sandbox.
+- **Lint**: 0 errors (1 pre-existing unrelated warning).
+
+Stage Summary:
+- **Crash found and fixed**: Subscribe → PayFast used to navigate the entire preview panel to PayFast's error page (PayFast sandbox is down on THEIR side — even their own official example form 400s). Now PayFast opens in a new tab and the app is never displaced.
+- **PayFast sandbox outage is external** — documented above with evidence; passphrase is now correctly configured for when it recovers.
+- All other flows verified crash-free: homepage, AI chat, AI intake, signup, login-gated dashboard (7 sections).
+- Workaround for the user: the Subscribe button still works — it opens PayFast in a new tab; while PayFast's sandbox is broken that tab shows PayFast's own error, which they can close. Live payments need a real merchant account + production credentials.
