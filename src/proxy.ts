@@ -57,6 +57,11 @@ const ALLOWED_ORIGIN = process.env.NEXT_PUBLIC_APP_URL || 'https://infinitylegal
 // 'unsafe-inline' is retained in both modes because removing it requires
 // nonce-based CSP infrastructure (a separate refactor); inline styles from
 // Next.js + styled-components need it.
+//
+// PREVIEW PANEL (dev only): frame-ancestors is opened to * in dev so the
+// Z.ai sandbox preview panel can iframe the app regardless of the platform
+// origin it happens to be served from. In production the strict allow-list
+// applies (anti-clickjacking).
 const IS_DEV = process.env.NODE_ENV === 'development';
 const CSP_HEADER = [
   "default-src 'self'",
@@ -65,7 +70,8 @@ const CSP_HEADER = [
   "img-src 'self' data: https: blob:",
   "font-src 'self' https://fonts.gstatic.com",
   "connect-src 'self' https://js.stripe.com https://api.stripe.com https://www.payfast.co.za https://sandbox.payfast.co.za https://app.posthog.com https://*.posthog.com https://o1.ingest.sentry.io https://*.ingest.sentry.io https://api.resend.com https://api.pinecone.io https://*.clerk.accounts.dev https://clerk.infinitylegal.org",
-  "frame-ancestors 'self' https://*.space-z.ai http://*.space-z.ai",
+  // Dev: allow the preview panel to embed from any origin. Prod: strict allow-list.
+  `frame-ancestors ${IS_DEV ? '*' : "'self' https://*.space-z.ai http://*.space-z.ai"}`,
   "frame-src 'self' https://js.stripe.com https://hooks.stripe.com https://*.clerk.accounts.dev",
   "base-uri 'self'",
   "form-action 'self' https://www.payfast.co.za https://sandbox.payfast.co.za https://js.stripe.com https://api.stripe.com",
@@ -80,7 +86,15 @@ const CSP_HEADER = [
 
 function addSecurityHeaders(response: NextResponse): void {
   response.headers.set('Content-Security-Policy', CSP_HEADER);
-  response.headers.set('X-Frame-Options', 'SAMEORIGIN');
+  // X-Frame-Options is REDUNDANT with CSP frame-ancestors in modern browsers
+  // and CONFLICTS with it in older ones (frame-ancestors allows a parent but
+  // XFO:SAMEORIGIN still refuses to render → "no content" preview panel).
+  // Per the CSP spec, frame-ancestors supersedes XFO — so XFO is only set in
+  // production as defense-in-depth for legacy browsers. Dev leaves it off so
+  // the preview panel iframe always renders.
+  if (!IS_DEV) {
+    response.headers.set('X-Frame-Options', 'SAMEORIGIN');
+  }
   response.headers.set('X-Content-Type-Options', 'nosniff');
   response.headers.set('X-XSS-Protection', '1; mode=block');
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');

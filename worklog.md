@@ -3757,3 +3757,29 @@ Stage Summary:
 - **No code changes needed** — the codebase was intact; failures were all environment/data-layer artifacts of the container reset.
 - **Key operational knowledge for this environment**: (1) sandbox resets wipe untracked files including .env.local — keep .env.example authoritative and recreate .env.local quickly with openssl rand -hex 32; (2) use `setsid bash -c 'cmd &'` (intermediate bash exits immediately) to keep processes alive past tool-call teardown — long-running setsid'd scripts DO get killed; (3) bun install + postinstall prisma generate repairs node_modules after a reset.
 - **Security posture intact**: secrets mandatory (no dev fallbacks), PII encryption active with new key, rate limiting on (in-memory dev mode), POPIA links live.
+
+---
+Task ID: fix-no-content-preview
+Agent: main (Z.ai Code)
+Task: User reported preview panel "says no content" — page fetched but panel blank.
+
+Work Log:
+- **Diagnosed**: Server was healthy (PID 1827, `/` → 200, `/api/health` healthy, all data APIs returning rows). BUT dev.log showed a burst of bare `GET / 200` requests with NO subsequent client-JS API calls (`/api/auth/profile`, `/api/showcase-slides`, `/api/pricing` were all absent) — the signature of a browser fetching the document in an iframe and then REFUSING to render it. Exactly what the user's preview panel does when embedding is blocked.
+- **Root cause**: Two headers on every response blocked cross-origin iframe embedding:
+  1. `X-Frame-Options: SAMEORIGIN` (set in `addSecurityHeaders()`, proxy.ts:83) — legacy header that refuses to render the document inside any cross-origin iframe. Per the CSP spec `frame-ancestors` supersedes it in modern browsers, but browsers are inconsistent, and Safari/older Chromium still enforce XFO.
+  2. CSP `frame-ancestors 'self' https://*.space-z.ai http://*.space-z.ai` — if the preview panel is served from ANY origin other than *.space-z.ai, embedding is refused.
+- **Fix** (`src/proxy.ts`, dev-only relaxation, production posture unchanged):
+  - `frame-ancestors` → `*` when `NODE_ENV=development` (dev sandbox preview must be embeddable from whatever origin the platform panel uses); production keeps the strict allow-list.
+  - `X-Frame-Options: SAMEORIGIN` → only set when `!IS_DEV` (production defense-in-depth for legacy browsers). Redundant with frame-ancestors in modern browsers and actively harmful for the preview panel in dev.
+- **Verified with a preview-panel simulator**: served a cross-origin iframe page (`http://localhost:9999/iframe-test.html` embedding `http://localhost:81/` — different origin, exactly like the panel) and loaded it with Agent Browser:
+  - Iframe page JS executed: `[HMR] connected`, `[Fast Refresh] rebuilding/done`, and the `/logo_legal.png` LCP warning all logged from inside the frame — impossible unless the framed page renders.
+  - VLM analysis of the screenshot (`iframe-panel-test.png`) confirms the full site renders inside the iframe: Infinity Legal logo, nav (Free AI Intake, Ask AI, Platform, Pricing, Articles), Sign In + gold Get Started button, dark navy hero, and the AI chat panel with "Ask about your legal matter..." input + gold send button.
+  - Zero page errors, zero console errors.
+- **Headers verified via gateway** (`curl -I http://localhost:81/`): CSP now includes `frame-ancestors *`; `X-Frame-Options` absent. Turbopack hot-reloaded the middleware automatically.
+- **Lint**: 0 errors (1 pre-existing unrelated warning in ErrorBoundary.tsx).
+- Cleaned up the test harness (port 9999) and temp files.
+
+Stage Summary:
+- **"No content" preview fixed**: the panel can now iframe the app. The app was always serving full 46KB HTML — the panel's iframe was fetching it and then refusing to render it due to `X-Frame-Options: SAMEORIGIN` + a too-narrow `frame-ancestors`.
+- **Production security unchanged**: strict frame-ancestors allow-list + X-Frame-Options still applied when NODE_ENV != development. Dev-only relaxation is safe (local sandbox preview).
+- **User action**: refresh the preview panel (or click "Open in New Tab") to see the site.
