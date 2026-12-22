@@ -13,7 +13,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import ReactMarkdown from 'react-markdown';
+// ReactMarkdown is only used inside the article dialog (opened on click) —
+// lazy-load it so first-time visitors don't pay for it in the landing bundle.
+const ReactMarkdown = React.lazy(() => import('react-markdown'));
 import { useScrollReveal, useMagneticButton } from '@/lib/gsap';
 import Image from 'next/image';
 
@@ -154,7 +156,7 @@ export function LandingPage({ onLoginClick, onSignUp, isAuthenticated, onBackToD
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#f4f6fa] text-[#0c1e3c] overflow-x-hidden">
+    <div className="min-h-screen flex flex-col bg-[#f4f6fa] text-[#0c1e3c] overflow-x-hidden">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-[100] focus:bg-white focus:px-4 focus:py-2 focus:rounded-lg focus:shadow-lg">Skip to main content</a>
 
       {/* ===== SPATIAL NAV (floating glass pill) ===== */}
@@ -1239,23 +1241,33 @@ function ArticlesSection() {
               </div>
             )}
             {!articleLoading && fullArticle?.content && (
-              <ReactMarkdown
-                components={{
-                  h1: ({children}) => <h1 className="text-2xl font-bold text-[#0c1e3c] mb-4 mt-6 first:mt-0">{children}</h1>,
-                  h2: ({children}) => <h2 className="text-xl font-bold text-[#0c1e3c] mb-3 mt-8">{children}</h2>,
-                  h3: ({children}) => <h3 className="text-lg font-semibold text-[#0c1e3c] mb-2 mt-6">{children}</h3>,
-                  p: ({children}) => <p className="text-[15px] text-[#3a4a66] leading-relaxed mb-4">{children}</p>,
-                  ul: ({children}) => <ul className="list-disc list-inside text-[15px] text-[#3a4a66] leading-relaxed mb-4 space-y-1">{children}</ul>,
-                  ol: ({children}) => <ol className="list-decimal list-inside text-[15px] text-[#3a4a66] leading-relaxed mb-4 space-y-1">{children}</ol>,
-                  strong: ({children}) => <strong className="font-semibold text-[#0c1e3c]">{children}</strong>,
-                  em: ({children}) => <em className="text-[#3a4a66] italic">{children}</em>,
-                  code: ({children}) => <code className="bg-slate-100 text-[#0c1e3c] px-1.5 py-0.5 rounded text-[13px] font-mono">{children}</code>,
-                  blockquote: ({children}) => <blockquote className="border-l-4 border-[#c9a84c] pl-4 py-1 my-4 text-[14px] text-[#3a4a66] italic bg-[#c9a84c]/5 rounded-r">{children}</blockquote>,
-                  hr: () => <hr className="border-slate-200 my-6" />,
-                }}
+              <React.Suspense
+                fallback={
+                  <div className="space-y-3 animate-pulse">
+                    <div className="h-4 w-full bg-slate-200 rounded" />
+                    <div className="h-4 w-full bg-slate-200 rounded" />
+                    <div className="h-4 w-3/4 bg-slate-200 rounded" />
+                  </div>
+                }
               >
-                {fullArticle.content}
-              </ReactMarkdown>
+                <ReactMarkdown
+                  components={{
+                    h1: ({children}) => <h1 className="text-2xl font-bold text-[#0c1e3c] mb-4 mt-6 first:mt-0">{children}</h1>,
+                    h2: ({children}) => <h2 className="text-xl font-bold text-[#0c1e3c] mb-3 mt-8">{children}</h2>,
+                    h3: ({children}) => <h3 className="text-lg font-semibold text-[#0c1e3c] mb-2 mt-6">{children}</h3>,
+                    p: ({children}) => <p className="text-[15px] text-[#3a4a66] leading-relaxed mb-4">{children}</p>,
+                    ul: ({children}) => <ul className="list-disc list-inside text-[15px] text-[#3a4a66] leading-relaxed mb-4 space-y-1">{children}</ul>,
+                    ol: ({children}) => <ol className="list-decimal list-inside text-[15px] text-[#3a4a66] leading-relaxed mb-4 space-y-1">{children}</ol>,
+                    strong: ({children}) => <strong className="font-semibold text-[#0c1e3c]">{children}</strong>,
+                    em: ({children}) => <em className="text-[#3a4a66] italic">{children}</em>,
+                    code: ({children}) => <code className="bg-slate-100 text-[#0c1e3c] px-1.5 py-0.5 rounded text-[13px] font-mono">{children}</code>,
+                    blockquote: ({children}) => <blockquote className="border-l-4 border-[#c9a84c] pl-4 py-1 my-4 text-[14px] text-[#3a4a66] italic bg-[#c9a84c]/5 rounded-r">{children}</blockquote>,
+                    hr: () => <hr className="border-slate-200 my-6" />,
+                  }}
+                >
+                  {fullArticle.content}
+                </ReactMarkdown>
+              </React.Suspense>
             )}
             {!articleLoading && !fullArticle?.content && (
               <p className="text-[14px] text-[#7a8fb0] text-center py-8">Unable to load article content. Please try again later.</p>
@@ -1575,19 +1587,24 @@ export function AIChatWidget() {
         {/* Chat header */}
         <div className="flex items-center gap-3 px-5 py-3.5 border-b border-white/10">
           <div className="w-8 h-8 rounded-full bg-[#c9a84c]/20 flex items-center justify-center">
-            <Bot className="w-4 h-4 text-[#c9a84c]" />
+            <Bot className="w-4 h-4 text-[#c9a84c]" aria-hidden="true" />
           </div>
           <div>
             <p className="text-[13px] font-semibold text-white">Infinity Legal AI</p>
             <div className="flex items-center gap-1.5">
-              <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
               <span className="text-[10px] text-[#8fa4c4]">Online · Confidential</span>
             </div>
           </div>
         </div>
 
-        {/* Messages */}
-        <div className="h-[400px] overflow-y-auto p-5 space-y-4">
+        {/* Messages — announced to screen readers as new replies arrive */}
+        <div
+          className="h-[400px] overflow-y-auto p-5 space-y-4"
+          role="log"
+          aria-live="polite"
+          aria-label="Chat conversation with Infinity Legal AI"
+        >
           {messages.map((msg) => (
             <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               <div className={`max-w-[80%] ${msg.role === 'user'
@@ -1601,7 +1618,7 @@ export function AIChatWidget() {
           {loading && (
             <div className="flex justify-start">
               <div className="bg-white/10 border border-white/10 rounded-2xl rounded-bl-md px-4 py-3">
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5" role="status" aria-label="AI is typing">
                   <div className="w-1.5 h-1.5 rounded-full bg-[#c9a84c] animate-bounce" style={{ animationDelay: '0ms' }} />
                   <div className="w-1.5 h-1.5 rounded-full bg-[#c9a84c] animate-bounce" style={{ animationDelay: '150ms' }} />
                   <div className="w-1.5 h-1.5 rounded-full bg-[#c9a84c] animate-bounce" style={{ animationDelay: '300ms' }} />
@@ -1620,6 +1637,7 @@ export function AIChatWidget() {
             onChange={e => setInput(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } }}
             placeholder="Ask about your legal matter..."
+            aria-label="Ask the AI legal assistant about your legal matter"
             className="flex-1 bg-white/10 text-white placeholder:text-[#8fa4c4] rounded-xl px-4 py-2.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-[#c9a84c]/40 border border-white/10"
           />
           <button
@@ -1628,7 +1646,7 @@ export function AIChatWidget() {
             className="w-10 h-10 rounded-xl bg-[#c9a84c] text-[#0c1e3c] hover:bg-[#dfc475] disabled:opacity-40 flex items-center justify-center transition-all spatial-depth-1"
             aria-label="Send message"
           >
-            {loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+            {loading ? <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Send className="w-4 h-4" aria-hidden="true" />}
           </button>
         </div>
       </div>

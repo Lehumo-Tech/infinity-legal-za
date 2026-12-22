@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import Image from 'next/image';
 import {
   Users, FolderKanban, Target, FileText, Shield, TrendingUp,
@@ -46,13 +46,51 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
+import dynamic from 'next/dynamic';
 import { LandingPage } from '@/components/LandingPage';
-import { LoginScreen } from '@/components/LoginScreen';
-import { PaymentWall } from '@/components/PaymentWall';
-import { CommunicationsView } from '@/components/CommunicationsView';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { useAuth } from '@/hooks/useAuth';
 import { formatRevenue } from '@/lib/format';
+
+// ============================================
+// LAZY VIEW CODE-SPLITTING
+// ============================================
+// These views are never server-rendered for anonymous visitors (they only
+// appear after a client interaction or an authenticated session), so they are
+// split out of the landing-page bundle via next/dynamic. An anonymous visitor
+// now downloads only the marketing page instead of the whole dashboard,
+// and authenticated users skip nothing they actually see.
+const LoginScreen = dynamic(
+  () => import('@/components/LoginScreen').then(m => m.LoginScreen),
+  { ssr: false, loading: () => <AuthViewSkeleton /> },
+);
+const PaymentWall = dynamic(
+  () => import('@/components/PaymentWall').then(m => m.PaymentWall),
+  { ssr: false, loading: () => <ViewSkeleton /> },
+);
+const CommunicationsView = dynamic(
+  () => import('@/components/CommunicationsView').then(m => m.CommunicationsView),
+  { ssr: false, loading: () => <ViewSkeleton /> },
+);
+
+function AuthViewSkeleton() {
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-center gap-4" role="status" aria-label="Loading sign-in">
+      <div className="h-10 w-10 rounded-full border-2 border-slate-200 border-t-slate-800 animate-spin" />
+      <p className="text-slate-500 text-sm">Loading…</p>
+    </div>
+  );
+}
+
+function ViewSkeleton() {
+  return (
+    <div className="p-6 space-y-4" role="status" aria-label="Loading view">
+      <Skeleton className="h-8 w-48" />
+      <Skeleton className="h-24 w-full" />
+      <Skeleton className="h-24 w-full" />
+    </div>
+  );
+}
 
 // ============================================
 // TYPES
@@ -185,6 +223,7 @@ export default function HomePageClient() {
   const [initialSignup, setInitialSignup] = useState(false);
   const [loading, setLoading] = useState(false);
   const [stats, setStats] = useState<Stats | null>(null);
+  const [dataError, setDataError] = useState<string | null>(null);
   const [charts, setCharts] = useState<any>(null);
   const [firmHealth, setFirmHealth] = useState<Record<string, boolean>>({});
   const [pricingPlans, setPricingPlans] = useState<any[]>([]);
@@ -258,14 +297,21 @@ export default function HomePageClient() {
       const res = await fetch('/api/dashboard', {
         headers: { Authorization: `Bearer ${t}` },
       });
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
       const data = await res.json();
       if (data.success) {
         setStats(data.data.stats);
         setCharts(data.data.charts || null);
         setFirmHealth(data.data.health || {});
+        setDataError(null);
+      } else {
+        throw new Error(data.error?.message || 'Unexpected response');
       }
     } catch (e) {
       console.error('Dashboard load error:', e);
+      // Without this the analytics view renders its skeleton FOREVER when the
+      // API fails — the user gets no feedback and no way to retry.
+      setDataError('We couldn\u2019t load the dashboard data.');
     }
   };
 
@@ -411,8 +457,9 @@ export default function HomePageClient() {
       else if (currentView === 'tasks') await loadTasks();
       else if (currentView === 'staff' || currentView === 'org-chart') await loadStaff();
       else if (currentView === 'pricing' || currentView === 'subscription') {
-        await loadPricingPlans();
-        await loadSubscription();
+        // Parallel — these two fetches are independent; running them
+        // sequentially doubled the wait for the pricing view.
+        await Promise.all([loadPricingPlans(), loadSubscription()]);
       }
     };
     loadData();
@@ -593,6 +640,7 @@ export default function HomePageClient() {
                     key={item.id}
                     onClick={() => setCurrentView(item.id)}
                     aria-label={item.label}
+                    aria-current={currentView === item.id ? 'page' : undefined}
                     className={`sidebar-nav-item ${currentView === item.id ? 'active' : ''} relative ${!sidebarOpen ? 'justify-center !px-0' : ''}`}
                   >
                     {currentView === item.id && (
@@ -663,7 +711,7 @@ export default function HomePageClient() {
                   {gi > 0 && <><div className="divider-gold my-2 mx-3" /><div className="px-3 pt-2 pb-1.5"><span className="text-[9px] font-semibold uppercase tracking-[0.15em] text-[#7a94b8]"><span className="text-[#c9a84c]/60 mr-1.5">—</span>{group}</span></div></>}
                   {gi === 0 && group !== 'Main' && <div className="px-3 pt-2 pb-1.5"><span className="text-[9px] font-semibold uppercase tracking-[0.15em] text-[#7a94b8]"><span className="text-[#c9a84c]/60 mr-1.5">—</span>{group}</span></div>}
                   {navItems.filter(i => i.group === group).map(item => (
-                    <button key={item.id} onClick={() => { setCurrentView(item.id); setMobileMenuOpen(false); }} className={`sidebar-nav-item ${currentView === item.id ? 'active' : ''} relative w-full`}>
+                    <button key={item.id} onClick={() => { setCurrentView(item.id); setMobileMenuOpen(false); }} aria-current={currentView === item.id ? 'page' : undefined} className={`sidebar-nav-item ${currentView === item.id ? 'active' : ''} relative w-full`}>
                       {currentView === item.id && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[2px] h-5 bg-[#c9a84c] rounded-r-full" />}
                       <item.icon className="w-4 h-4 flex-shrink-0" />
                       <span>{item.label}</span>
@@ -874,7 +922,7 @@ export default function HomePageClient() {
           {currentView === 'tasks' && <TasksView token={token} tasks={tasks} onRefresh={loadTasks} user={user} staff={staff} />}
           {currentView === 'staff' && <StaffPortal staff={staff} user={user} />}
           {currentView === 'org-chart' && <OrgChartView staff={staff} />}
-          {currentView === 'analytics' && <AnalyticsView token={token} stats={stats} />}
+          {currentView === 'analytics' && <AnalyticsView token={token} stats={stats} dataError={dataError} onRetry={() => { setDataError(null); loadDashboard(); }} />}
           {currentView === 'pricing' && <PricingView plans={pricingPlans} onSubscribe={(planId) => setCurrentView('subscription')} onLoginClick={() => {}} isAuthenticated={true} />}
           {currentView === 'communications' && <CommunicationsView token={token} user={user} staff={staff} />}
           {(currentView === 'subscription') && (
@@ -1502,11 +1550,11 @@ function CasesView({ cases, page, total, onPageChange, onRefresh, token, user, s
     }
   };
 
-  const filteredCases = cases.filter(c => {
+  const filteredCases = useMemo(() => cases.filter(c => {
     if (statusFilter !== 'all' && c.status !== statusFilter) return false;
     if (caseSearch && !c.title?.toLowerCase().includes(caseSearch.toLowerCase()) && !c.case_ref?.toLowerCase().includes(caseSearch.toLowerCase())) return false;
     return true;
-  });
+  }), [cases, statusFilter, caseSearch]);
 
   return (
     <div className="space-y-4 animate-fade-in-up">
@@ -1941,12 +1989,12 @@ function DocumentsView({ token, documents, onRefresh, user }: {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   };
 
-  const filteredDocs = documents.filter(doc => {
+  const filteredDocs = useMemo(() => documents.filter(doc => {
     if (docTypeFilter !== 'all' && doc.document_type !== docTypeFilter) return false;
     if (statusFilter !== 'all' && doc.status !== statusFilter) return false;
     if (searchFilter && !doc.file_name.toLowerCase().includes(searchFilter.toLowerCase())) return false;
     return true;
-  });
+  }), [documents, docTypeFilter, statusFilter, searchFilter]);
 
   return (
     <div className="space-y-5 animate-fade-in-up">
@@ -2487,9 +2535,12 @@ function TasksView({ token, tasks, onRefresh, user, staff }: {
     return { text: due.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' }), color: 'text-slate-500 bg-slate-50' };
   };
 
-  // Sort tasks by priority
+  // Sort tasks by priority (memoized — avoids re-sorting on unrelated renders)
   const priorityOrder: Record<string, number> = { urgent: 0, high: 1, medium: 2, low: 3 };
-  const sortedTasks = [...tasks].sort((a, b) => (priorityOrder[a.priority] || 99) - (priorityOrder[b.priority] || 99));
+  const sortedTasks = useMemo(
+    () => [...tasks].sort((a, b) => (priorityOrder[a.priority] || 99) - (priorityOrder[b.priority] || 99)),
+    [tasks],
+  );
 
   return (
     <div className="space-y-4 animate-fade-in-up">
@@ -2636,10 +2687,10 @@ function StaffPortal({ staff, user }: { staff: StaffMember[]; user: User | null 
 
   const roles = [...new Set(staff.map(s => s.role))];
 
-  const filtered = staff.filter(s => {
+  const filtered = useMemo(() => staff.filter(s => {
     if (filterRole !== 'all' && s.role !== filterRole) return false;
     return true;
-  });
+  }), [staff, filterRole]);
 
   const roleLabels: Record<string, string> = {
     managing_director: 'Managing Director', admin: 'Admin',
@@ -2905,7 +2956,7 @@ function OrgChartView({ staff }: { staff: StaffMember[] }) {
 // ============================================
 // ANALYTICS VIEW
 // ============================================
-function AnalyticsView({ token, stats }: { token: string | null; stats: Stats | null }) {
+function AnalyticsView({ token, stats, dataError, onRetry }: { token: string | null; stats: Stats | null; dataError: string | null; onRetry: () => void }) {
   return (
     <div className="space-y-6 animate-fade-in-up">
       {/* Header with gold left-border accent */}
@@ -3032,7 +3083,19 @@ function AnalyticsView({ token, stats }: { token: string | null; stats: Stats | 
         </>
       )}
 
-      {!stats && (
+      {dataError && !stats && (
+        <div className="max-w-md mx-auto card-premium p-8 text-center" role="alert">
+          <AlertTriangle className="w-8 h-8 text-slate-400 mx-auto mb-3" aria-hidden="true" />
+          <p className="text-sm font-semibold text-slate-700 mb-1">{dataError}</p>
+          <p className="text-xs text-slate-500 mb-4">Check your connection and try again.</p>
+          <Button onClick={onRetry} variant="outline" size="sm">
+            <RefreshCw className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" />
+            Retry
+          </Button>
+        </div>
+      )}
+
+      {!stats && !dataError && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {Array.from({ length: 4 }).map((_, i) => (
             <Card key={i}>
@@ -3551,8 +3614,13 @@ function AskInfinityChat() {
         </div>
       </div>
 
-      {/* Chat Messages */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-3 max-h-[340px] custom-scrollbar">
+      {/* Chat Messages — announced to screen readers as new replies arrive */}
+      <div
+        className="flex-1 overflow-y-auto p-4 space-y-3 max-h-[340px] custom-scrollbar"
+        role="log"
+        aria-live="polite"
+        aria-label="Conversation with Ask Infinity AI"
+      >
         {messages.map((msg, i) => (
           <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             <div className={`max-w-[85%] rounded-xl px-4 py-3 ${
@@ -3624,9 +3692,10 @@ function AskInfinityChat() {
             size="sm"
             onClick={sendMessage}
             disabled={isLoading || !input.trim()}
+            aria-label={isLoading ? 'AI is responding' : 'Send message'}
             className="bg-[#c9a84c] hover:bg-[#a88832] text-[#0c1e3c] disabled:opacity-50 h-10 w-10 p-0"
           >
-            {isLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+            {isLoading ? <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Send className="w-4 h-4" aria-hidden="true" />}
           </Button>
         </div>
         <p className="text-[9px] text-[#7a94b8] mt-1.5 text-center">

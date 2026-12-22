@@ -48,56 +48,58 @@ export async function GET(request: NextRequest) {
         where: { created_at: { gte: thirtyDaysAgo } },
       }),
 
-      // User growth (last 7 days signups)
+      // User growth (last 7 days signups) — one timestamp-only query instead
+      // of 7 sequential counts; bucketed in JS (SQLite can't GROUP BY date).
       (async () => {
+        const sevenDaysAgo = new Date();
+        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+        sevenDaysAgo.setHours(0, 0, 0, 0);
+        const signups = await db.user.findMany({
+          where: { created_at: { gte: sevenDaysAgo } },
+          select: { created_at: true },
+        });
+        const byDay = new Map<string, number>();
+        for (const u of signups) {
+          const day = u.created_at.toISOString().split('T')[0];
+          byDay.set(day, (byDay.get(day) || 0) + 1);
+        }
         const days: { date: string; count: number }[] = [];
         for (let i = 6; i >= 0; i--) {
           const d = new Date();
           d.setDate(d.getDate() - i);
-          const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-          const dayEnd = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
-          const count = await db.user.count({
-            where: {
-              created_at: { gte: dayStart, lt: dayEnd },
-            },
-          });
-          days.push({ date: d.toISOString().split('T')[0], count });
+          const key = d.toISOString().split('T')[0];
+          days.push({ date: key, count: byDay.get(key) || 0 });
         }
         return days;
       })(),
 
-      // Subscription breakdown by status
+      // Subscription breakdown by status — one groupBy instead of 5 counts
       (async () => {
-        const statuses = ['active', 'past_due', 'cancelled', 'trial', 'expired'];
-        const result: { status: string; count: number }[] = [];
-        for (const status of statuses) {
-          const count = await db.userSubscription.count({ where: { status } });
-          if (count > 0) {
-            result.push({ status, count });
-          }
-        }
-        return result;
+        const groups = await db.userSubscription.groupBy({
+          by: ['status'],
+          _count: { _all: true },
+        });
+        return groups
+          .filter(g => g._count._all > 0)
+          .map(g => ({ status: g.status, count: g._count._all }));
       })(),
 
-      // Lead funnel — group IntakeSubmission by status
+      // Lead funnel — one groupBy instead of 6 counts
       (async () => {
-        const stages = ['draft', 'submitted', 'under_review', 'approved', 'rejected', 'additional_info_needed'];
-        const result: { stage: string; count: number }[] = [];
-        for (const stage of stages) {
-          const count = await db.intakeSubmission.count({ where: { status: stage } });
-          result.push({ stage, count });
-        }
-        return result;
+        const groups = await db.intakeSubmission.groupBy({
+          by: ['status'],
+          _count: { _all: true },
+        });
+        return groups.map(g => ({ stage: g.status, count: g._count._all }));
       })(),
 
-      // Case status breakdown — group Case by status
+      // Case status breakdown — one constant-size groupBy instead of a full-table scan
       (async () => {
-        const cases = await db.case.findMany({ select: { status: true } });
-        const counts: Record<string, number> = {};
-        for (const c of cases) {
-          counts[c.status] = (counts[c.status] || 0) + 1;
-        }
-        return Object.entries(counts).map(([status, count]) => ({ status, count }));
+        const groups = await db.case.groupBy({
+          by: ['status'],
+          _count: { _all: true },
+        });
+        return groups.map(g => ({ status: g.status, count: g._count._all }));
       })(),
 
       // Recent activity (last 10 audit logs with user relation)

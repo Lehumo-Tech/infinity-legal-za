@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   CheckCircle2, Star, Loader2, Shield, Lock,
-  ArrowRight, LogIn, Crown, Zap,
+  ArrowRight, LogIn, Crown, Zap, AlertCircle, RefreshCw,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -82,23 +82,39 @@ export function PaymentWall({
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
   const [loadingPlanId, setLoadingPlanId] = useState<string | null>(null);
   const [isLoadingPlans, setIsLoadingPlans] = useState(true);
+  const [plansError, setPlansError] = useState<string | null>(null);
+  const [plansRetry, setPlansRetry] = useState(0);
 
-  // Fetch pricing plans from API
+  // Fetch pricing plans from API (plansRetry increments on manual retry)
   useEffect(() => {
+    let cancelled = false;
     const fetchPlans = async () => {
       try {
+        setPlansError(null);
         const res = await fetch('/api/pricing');
+        if (!res.ok) throw new Error(`Request failed (${res.status})`);
         const data = await res.json();
-        if (data.success && Array.isArray(data.data) && data.data.length > 0) {
-          setPlans(data.data);
+        if (data.success && Array.isArray(data.data)) {
+          if (!cancelled) setPlans(data.data);
+        } else {
+          throw new Error(data.error?.message || 'Unexpected response');
         }
       } catch {
-        // Will fall back to empty array
+        // Distinguish "couldn't load" from "not configured" — on the
+        // revenue-critical subscribe screen both look like an empty list
+        // otherwise, and users can't tell retrying would help.
+        if (!cancelled) setPlansError('We couldn\u2019t load the pricing plans.');
       } finally {
-        setIsLoadingPlans(false);
+        if (!cancelled) setIsLoadingPlans(false);
       }
     };
     fetchPlans();
+    return () => { cancelled = true; };
+  }, [plansRetry]);
+
+  const retryLoadPlans = useCallback(() => {
+    setIsLoadingPlans(true);
+    setPlansRetry(n => n + 1);
   }, []);
 
   // Handle subscribe button click
@@ -263,6 +279,20 @@ export function PaymentWall({
               <div className="h-11 bg-slate-200 rounded-xl" />
             </div>
           ))}
+        </div>
+      ) : plansError ? (
+        <div className="max-w-md mx-auto rounded-2xl border border-slate-200 bg-white p-8 text-center" role="alert">
+          <AlertCircle className="w-8 h-8 text-slate-400 mx-auto mb-3" aria-hidden="true" />
+          <p className="text-sm font-semibold text-slate-700 mb-1">{plansError}</p>
+          <p className="text-xs text-slate-500 mb-4">Check your connection and try again.</p>
+          <Button onClick={retryLoadPlans} variant="outline" size="sm">
+            <RefreshCw className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" />
+            Retry
+          </Button>
+        </div>
+      ) : plans.length === 0 ? (
+        <div className="max-w-md mx-auto rounded-2xl border border-slate-200 bg-white p-8 text-center">
+          <p className="text-sm text-slate-500">No pricing plans are configured yet. Please check back soon.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5 lg:gap-6 max-w-4xl mx-auto">

@@ -77,9 +77,9 @@ export const metadata: Metadata = {
     locale: "en_ZA",
     images: [
       {
-        url: "/logo_legal.png",
-        width: 1200,
-        height: 630,
+        url: "/og-image.png",
+        width: 1216,
+        height: 640,
         alt: "Infinity Legal – South Africa's Premier Legal Services Platform",
       },
     ],
@@ -89,7 +89,7 @@ export const metadata: Metadata = {
     title: "Infinity Legal | South Africa's Premier Legal Services Platform",
     description:
       "POPIA-compliant case management, conveyancing, labour law, CCMA, civil litigation & AI-powered legal practice management for South Africa.",
-    images: ["/logo_legal.png"],
+    images: ["/og-image.png"],
     creator: "@InfinityLegalZA",
   },
   alternates: {

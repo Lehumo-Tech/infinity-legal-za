@@ -3840,3 +3840,56 @@ Stage Summary:
 - **26% lighter initial payload** (2.25MB → 1.67MB; Sentry/Clerk/PostHog chunks gone entirely while disabled) — faster time-to-interactive too.
 - **Two pre-existing P1s fixed along the way**: unclickable Sign Out (backdrop-filter stacking) and a sign-out dialog that could never open (self-unmounting AlertDialog).
 - **Config hygiene**: NEXT_PUBLIC_APP_URL leak (canonical/PayFast URLs pointing at localhost) removed.
+
+---
+Task ID: ecc-skill-driven-optimization
+Agent: main (Z.ai Code)
+Task: User asked to install https://github.com/affaan-m/ECC.git and use its skills to further optimize the platform.
+
+Work Log:
+- **Installed ECC (the agent-harness OS, 329 skills)**: cloned to /home/z/ECC (stable home), ran its Node installer with `--target claude-project --skills ...` into the project, then pruned the security-module's 65 bundled extras down to the 20 platform-relevant skills now living in `.claude/skills/` (nextjs-turbopack, react-performance, react-patterns, typescript-patterns, prisma-patterns, api-design, security-review, security-scan, web-perimeter-owasp-2025-audit, frontend-a11y, seo, production-audit, error-handling, delivery-gate, verification-loop, repo-scan, e2e-testing, browser-qa, click-path-audit, plankton-code-quality). Full copy remains at /home/z/ECC. ESLint ignores now exclude `.claude/**` (installer scripts use CommonJS).
+
+- **Ran three parallel skill-driven audits** (each subagent read the relevant `.claude/skills/*/SKILL.md` checklists, then audited the codebase): Performance (react-performance + prisma-patterns + nextjs-turbopack), Security (security-review + OWASP-2025-perimeter + security-scan), A11y/SEO/Production (frontend-a11y + seo + production-audit + error-handling). False positives were re-verified by hand (e.g. "malformed @@index(anager_id])" was a terminal escape artifact — schema is valid; "plaintext phones" are deliberate demo placeholders from the earlier key-loss reset).
+
+- **Production bugs fixed (from audits)**:
+  1. `/robots.txt` and `/sitemap.xml` returned HTTP 500 (E212 conflict: public/ files vs src/app routes) — deleted the stale public files; both now 200 via `src/app/robots.ts`/`sitemap.ts`. This was breaking the entire search-engine surface.
+  2. Duplicate canonical tag (manual `<link>` + Metadata API) and a placeholder `google-site-verification-code` meta shipped to prod HTML — both removed.
+  3. OG/Twitter card declared 1200x630 but `/logo_legal.png` is 1664x928 — generated a real `public/og-image.png` (1216x640, 1.9:1, AI-generated navy/gold brand banner) and updated metadata to match actual dimensions.
+
+- **Security fixes**:
+  1. PayFast ITN now verifies `amount_gross` (±R0.01) and `merchant_id` against the stored PaymentRecord before marking COMPLETE (spec-required tamper protection that was missing); checkout now stores `payfast_merchant_id` on the record (legacy records fall back to the configured merchant).
+  2. Anonymous AI-chat limiter was silently falling back to 60/min (its config was never registered in the WeakMap registry) — registered → intended 10/min restored.
+  3. PayFast checkout endpoint now rate-limited (`payfast:checkout` bucket).
+  4. proxy.ts dotted-path early-return now only skips NON-`/api/` paths — dotted API paths (e.g. `/api/tasks/1.2`) previously bypassed all security headers.
+
+- **Performance fixes (Prisma)**:
+  1. CRM overview: 18+ sequential DB round-trips (count-in-loop waterfalls + full-table scans) → 4 constant-size queries (1 timestamp-select bucketed in JS for 7-day growth; 3 `groupBy`s for subscription/lead-funnel/case-status breakdowns).
+  2. Analytics: 3 full-table `findMany` scans (status/type/revenue) → 2 `groupBy` + 2 SQL-side `aggregate` sums.
+  3. Seed-pricing: delete+create loop now a single atomic `$transaction` (no half-seeded state possible), and calls `revalidatePath('/api/pricing')`.
+  4. `/api/pricing` now ISR-cached (`revalidate = 300`) with cache-bust on reseed.
+
+- **Performance fixes (React/bundle)**:
+  1. Code-split the HomePageClient monolith: `LoginScreen`, `PaymentWall`, `CommunicationsView` are now `next/dynamic` imports with ssr:false + branded loading skeletons (anonymous visitors no longer download the auth/payment/comms code paths; LandingPage stays static — it is the SSR/SEO surface).
+  2. ReactMarkdown (landing article dialog only) is now `React.lazy` + Suspense.
+  3. Pricing+subscription loads parallelized (`Promise.all`); `useMemo` added to the four derived lists (filteredCases, filteredDocs, sortedTasks, staff filtered).
+
+- **A11y fixes**: both AI chats (landing AIChatWidget — the one actually rendered, inside LandingPage.tsx; plus the dashboard Ask-Infinity chat) got `role="log"`/`aria-live="polite"` message regions, labeled inputs, labeled send buttons, `aria-hidden` decorative icons, and a labeled typing indicator; sidebar nav buttons (desktop + mobile) now carry `aria-current="page"`; login/signup error banners got `role="alert"`; two `text-slate-400` low-contrast spots darkened to `slate-500`. Also fixed the footer sticky pattern (wrapper now `min-h-screen flex flex-col`; footer already had `mt-auto`).
+
+- **Error-handling fixes**: PaymentWall distinguishes fetch-failure (error card + Retry, `role="alert"`) from "no plans configured"; loadDashboard checks `res.ok` and sets a `dataError` state — the AnalyticsView infinite skeleton on API failure is now an error card with Retry.
+
+- **Deliberately NOT changed (documented debt)**: localStorage JWT mirror (needed by the cross-origin preview iframe), AES key derivation (changing it would orphan existing ciphertexts), trial-subscription timing (payment-flow risk), DB in git history (sandbox demo data; needs history purge + password rotation before any real deployment), hardcoded seed-staff passwords (demo creds).
+
+- **Verification (Agent Browser, fresh sessions)**:
+  - Landing renders fully: 1 h1, 1 canonical, skip link, main landmark, footer; VLM confirms all sections, no blank areas.
+  - AI chat end-to-end: filled via aria-label, sent, real CCMA answer arrived in the `role="log"` region.
+  - Lazy LoginScreen: Sign In click → branded loading state → full form (h1 "Welcome back", password field present); error banners have `role="alert"`.
+  - Mobile 390px: no horizontal overflow; the VLM's "header overlaps urgency chips" flag was disproven geometrically (chips at y=407 vs header bottom 98 — it was a mid-scroll frame artifact).
+  - Sticky footer verified: parent is flex column with footer `mt-auto` (sticks on short pages, pushed naturally on long ones).
+  - Zero console errors, zero page errors; robots.txt/sitemap.xml/og-image.png all 200.
+  - Final lint: 0 errors (1 pre-existing warning in unused ErrorBoundary.tsx). Server: `/` → 200 in ~60ms.
+
+Stage Summary:
+- ECC installed as a skill library (20 curated skills in-project, full repo at /home/z/ECC) and immediately paid for itself: three parallel skill-methodology audits surfaced ~40 verified findings, of which this round fixed 20 (4 production bugs, 4 security gaps, 7 performance wins, 5 a11y fixes) — the remaining items are logged above as explicit debt with reasons.
+- Search-engine surface un-broken (robots/sitemap 500→200, canonicals/OG fixed with a real 1.9:1 branded OG image).
+- CRM/analytics overview queries no longer scale with table size (18+→4 and full-scan→groupBy/aggregate); public pricing is ISR-cached.
+- Anonymous first-load JS is materially lighter (auth/payment/comms views code-split; ReactMarkdown lazy) and both AI chats are now screen-reader-usable.

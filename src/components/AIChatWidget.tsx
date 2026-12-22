@@ -55,19 +55,24 @@ export default function AIChatWidget() {
         {/* Chat header */}
         <div className="flex items-center gap-3 px-5 py-3.5 border-b border-slate-100 bg-[#f7f8fa]">
           <div className="w-8 h-8 rounded-full bg-[#0c1e3c] flex items-center justify-center">
-            <Bot className="w-4 h-4 text-[#c9a84c]" />
+            <Bot className="w-4 h-4 text-[#c9a84c]" aria-hidden="true" />
           </div>
           <div>
             <p className="text-[13px] font-semibold text-[#0c1e3c]">Infinity Legal AI</p>
             <div className="flex items-center gap-1.5">
-              <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
               <span className="text-[10px] text-slate-500">Online · Confidential</span>
             </div>
           </div>
         </div>
 
-        {/* Messages */}
-        <div className="h-[400px] overflow-y-auto p-5 space-y-4">
+        {/* Messages — announced to screen readers as new replies arrive */}
+        <div
+          className="h-[400px] overflow-y-auto p-5 space-y-4"
+          role="log"
+          aria-live="polite"
+          aria-label="Chat conversation with Infinity Legal AI"
+        >
           {messages.map((msg) => (
             <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               <div className={`max-w-[80%] ${msg.role === 'user'
@@ -81,7 +86,7 @@ export default function AIChatWidget() {
           {loading && (
             <div className="flex justify-start">
               <div className="bg-[#f7f8fa] border border-slate-100 rounded-2xl rounded-bl-md px-4 py-3">
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5" role="status" aria-label="AI is typing">
                   <div className="w-1.5 h-1.5 bg-[#c9a84c] rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
                   <div className="w-1.5 h-1.5 bg-[#c9a84c] rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
                   <div className="w-1.5 h-1.5 bg-[#c9a84c] rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
@@ -100,14 +105,20 @@ export default function AIChatWidget() {
               onChange={e => setInput(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && !e.shiftKey && sendMessage()}
               placeholder="Ask about your legal matter..."
+              aria-label="Ask the AI legal assistant about your legal matter"
               className="flex-1 h-10 border-slate-200 focus:border-[#c9a84c]/40 focus:ring-[#c9a84c]/20 text-sm"
               disabled={loading}
             />
-            <Button onClick={sendMessage} disabled={!input.trim() || loading} className="bg-[#0c1e3c] text-white hover:bg-[#1a3358] rounded-xl h-10 w-10 p-0 flex items-center justify-center">
-              <Send className="w-4 h-4" />
+            <Button
+              onClick={sendMessage}
+              disabled={!input.trim() || loading}
+              aria-label="Send message"
+              className="bg-[#0c1e3c] text-white hover:bg-[#1a3358] rounded-xl h-10 w-10 p-0 flex items-center justify-center"
+            >
+              <Send className="w-4 h-4" aria-hidden="true" />
             </Button>
           </div>
-          <p className="text-[9px] text-slate-400 mt-2 text-center">AI responses are for informational purposes only and do not constitute legal advice.</p>
+          <p className="text-[9px] text-slate-500 mt-2 text-center">AI responses are for informational purposes only and do not constitute legal advice.</p>
         </div>
       </div>
     </div>

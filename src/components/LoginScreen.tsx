@@ -446,8 +446,8 @@ export function LoginScreen({ onLogin, loading, error, initialSignup, onBackToHo
                   <Input id="login-password" type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter your password" className="mt-1.5 h-10 input-premium transition-all duration-200" onKeyDown={e => e.key === 'Enter' && handleSignIn()} />
                 </div>
                 {loginError && (
-                  <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-[13px] flex items-start gap-2.5 animate-scale-in spatial-depth-1">
-                    <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                  <div role="alert" className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-[13px] flex items-start gap-2.5 animate-scale-in spatial-depth-1">
+                    <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" aria-hidden="true" />
                     <span>{loginError}</span>
                   </div>
                 )}
@@ -518,8 +518,8 @@ export function LoginScreen({ onLogin, loading, error, initialSignup, onBackToHo
                 </div>
 
                 {signupError && (
-                  <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-[13px] flex items-start gap-2.5 animate-scale-in spatial-depth-1">
-                    <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                  <div role="alert" className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-[13px] flex items-start gap-2.5 animate-scale-in spatial-depth-1">
+                    <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" aria-hidden="true" />
                     <span>{signupError}</span>
                   </div>
                 )}

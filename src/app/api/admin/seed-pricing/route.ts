@@ -9,6 +9,7 @@
 
 import { NextRequest } from 'next/server';
 import { Prisma } from '@prisma/client';
+import { revalidatePath } from 'next/cache';
 import { apiResponse, apiError, requireAuth } from '@/lib/middleware';
 import { db as prisma } from '@/lib/db';
 
@@ -92,14 +93,12 @@ export async function POST(request: NextRequest) {
 
     const results: string[] = [];
 
-    // Delete all existing plans
-    await prisma.pricingPlan.deleteMany();
-    results.push('Deleted all old plans');
-
-    // Insert the correct plans
-    for (const plan of CORRECT_PLANS) {
-      await prisma.pricingPlan.create({
-        data: {
+    // Wipe + reseed ATOMICALLY in one transaction — a crash mid-seed must not
+    // leave the public pricing endpoint empty or partial.
+    await prisma.$transaction([
+      prisma.pricingPlan.deleteMany(),
+      prisma.pricingPlan.createMany({
+        data: CORRECT_PLANS.map(plan => ({
           name: plan.name,
           slug: plan.slug,
           description: plan.description,
@@ -112,10 +111,17 @@ export async function POST(request: NextRequest) {
           is_popular: plan.is_popular,
           is_active: plan.is_active,
           sort_order: plan.sort_order,
-        },
-      });
+        })),
+      }),
+    ]);
+    results.push('Deleted all old plans');
+    for (const plan of CORRECT_PLANS) {
       results.push(`Inserted ${plan.name} (${plan.slug}) — R${plan.price_monthly}/mo`);
     }
+
+    // Bust the cached public pricing endpoint so new plans are visible
+    // immediately instead of after the 5-minute revalidate window.
+    revalidatePath('/api/pricing');
 
     // Verify
     const verifyPlans = await prisma.pricingPlan.findMany({

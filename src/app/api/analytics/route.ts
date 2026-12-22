@@ -39,13 +39,14 @@ export async function GET(request: NextRequest) {
     const [
       totalCases,
       newCasesInPeriod,
-      casesByStatus,
-      casesByType,
+      casesByStatusGroups,
+      casesByTypeGroups,
       totalClients,
       newClientsInPeriod,
       totalSubscriptions,
       activeSubscriptions,
-      revenueData,
+      revenueTotal,
+      revenuePeriod,
       totalConsultations,
       consultationsInPeriod,
       totalIntakeSubmissions,
@@ -59,10 +60,10 @@ export async function GET(request: NextRequest) {
       db.case.count(),
       // New cases in period
       db.case.count({ where: { created_at: { gte: startDate } } }),
-      // Cases by status
-      db.case.findMany({ select: { status: true } }),
-      // Cases by type
-      db.case.findMany({ select: { case_type: true } }),
+      // Cases by status — constant-size groupBy instead of a full-table scan
+      db.case.groupBy({ by: ['status'], _count: { _all: true } }),
+      // Cases by type — constant-size groupBy instead of a full-table scan
+      db.case.groupBy({ by: ['case_type'], _count: { _all: true } }),
       // Total clients
       db.client.count(),
       // New clients in period
@@ -71,8 +72,12 @@ export async function GET(request: NextRequest) {
       db.userSubscription.count(),
       // Active subscriptions
       db.userSubscription.count({ where: { status: 'active' } }),
-      // Revenue from cases
-      db.case.findMany({ select: { estimated_value: true, created_at: true } }),
+      // Revenue — aggregate in SQL via groupBy instead of pulling every case row
+      db.case.aggregate({ _sum: { estimated_value: true } }),
+      db.case.aggregate({
+        where: { created_at: { gte: startDate } },
+        _sum: { estimated_value: true },
+      }),
       // Total consultations
       db.consultation.count(),
       // Consultations in period
@@ -95,25 +100,21 @@ export async function GET(request: NextRequest) {
       }),
     ]);
 
-    // Group cases by status
-    const casesByStatusMap: Record<string, number> = {};
-    for (const c of casesByStatus) {
-      casesByStatusMap[c.status] = (casesByStatusMap[c.status] || 0) + 1;
-    }
-    const casesByStatusResult = Object.entries(casesByStatusMap).map(([status, count]) => ({ status, count }));
+    // Group cases by status (groupBy result → { status, count } shape)
+    const casesByStatusResult = casesByStatusGroups.map(g => ({
+      status: g.status,
+      count: g._count._all,
+    }));
 
     // Group cases by type
-    const casesByTypeMap: Record<string, number> = {};
-    for (const c of casesByType) {
-      casesByTypeMap[c.case_type] = (casesByTypeMap[c.case_type] || 0) + 1;
-    }
-    const casesByTypeResult = Object.entries(casesByTypeMap).map(([type, count]) => ({ type, count }));
+    const casesByTypeResult = casesByTypeGroups.map(g => ({
+      type: g.case_type,
+      count: g._count._all,
+    }));
 
-    // Calculate revenue
-    const totalRevenue = revenueData.reduce((sum, c) => sum + (c.estimated_value || 0), 0);
-    const revenueInPeriod = revenueData
-      .filter((c) => c.created_at >= startDate)
-      .reduce((sum, c) => sum + (c.estimated_value || 0), 0);
+    // Revenue (SQL-side sums — no full-table row fetch)
+    const totalRevenue = revenueTotal._sum.estimated_value || 0;
+    const revenueInPeriod = revenuePeriod._sum.estimated_value || 0;
 
     // Group audit logs by action
     const auditByActionMap: Record<string, number> = {};

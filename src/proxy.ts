@@ -116,12 +116,18 @@ function addSecurityHeaders(response: NextResponse): void {
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Skip static files and Next.js internals
+  // Skip static files and Next.js internals.
+  // NOTE: the "has a dot in the last segment" heuristic only skips NON-API
+  // paths — a dotted API path (e.g. /api/tasks/1.2) must still flow through
+  // the security-header + auth-gate logic below, otherwise those responses
+  // would ship without CSP/HSTS/XFO.
+  const lastSegment = pathname.split('/').pop() || '';
+  const looksLikeStaticFile = lastSegment.includes('.');
   if (
     pathname.startsWith('/_next') ||
     pathname.startsWith('/images') ||
     pathname.startsWith('/favicon') ||
-    pathname.includes('.') // static files with extensions
+    (!pathname.startsWith('/api/') && looksLikeStaticFile)
   ) {
     return NextResponse.next();
   }

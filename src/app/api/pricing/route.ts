@@ -8,6 +8,11 @@
 import { db } from '@/lib/db';
 import { apiResponse, apiError } from '@/lib/middleware';
 
+// Public, cacheable content: plans change only via admin seeding, which
+// calls revalidatePath('/api/pricing'). The 5-minute floor protects the DB
+// from per-visit queries on the busiest public endpoint.
+export const revalidate = 300;
+
 export async function GET() {
   try {
     const plans = await db.pricingPlan.findMany({
