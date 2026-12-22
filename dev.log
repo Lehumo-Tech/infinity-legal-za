@@ -1,37 +1,17 @@
 $ next dev -p 3000
 ▲ Next.js 16.3.0 (Turbopack)
 - Local:         http://localhost:3000
-- Network:       http://21.0.3.65:3000
+- Network:       http://21.0.6.211:3000
 - Environments: .env.local, .env
-✓ Ready in 305ms
-✓ Running next.config.ts took 329ms
+✓ Ready in 301ms
+✓ Running next.config.ts took 313ms
 - Experiments (use with caution):
   · clientTraceMetadata
 
- GET / 200 in 3.8s (next.js: 3.0s, proxy.ts: 294ms, application-code: 509ms)
- GET / 200 in 82ms (next.js: 11ms, proxy.ts: 7ms, application-code: 64ms)
- GET /api/health 200 in 194ms (next.js: 91ms, proxy.ts: 5ms, application-code: 98ms)
- GET / 200 in 196ms (next.js: 13ms, proxy.ts: 50ms, application-code: 134ms)
- GET /api/auth/profile 401 in 54ms (next.js: 43ms, proxy.ts: 5ms, application-code: 6ms)
- GET /api/auth/profile 401 in 85ms (next.js: 30ms, proxy.ts: 49ms, application-code: 6ms)
-[browser] Image with src "/logo_legal.png" was detected as the Largest Contentful Paint (LCP). Please add the `loading="eager"` property if this image is above the fold.
-Read more: https://nextjs.org/docs/app/api-reference/components/image#loading
- GET /api/showcase-slides 200 in 218ms (next.js: 165ms, proxy.ts: 41ms, application-code: 12ms)
-[RateLimit] UPSTASH_REDIS_REST_URL/TOKEN not set — using in-memory rate limiter. This is fine for dev but INEFFECTIVE in serverless production (each cold start gets a fresh Map). Set UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN for distributed rate limiting.
- GET /api/pricing 200 in 476ms (next.js: 230ms, proxy.ts: 67ms, application-code: 179ms)
- GET /api/articles?limit=6 200 in 468ms (next.js: 349ms, proxy.ts: 68ms, application-code: 51ms)
- GET /api/showcase-slides 200 in 207ms (next.js: 10ms, proxy.ts: 176ms, application-code: 21ms)
- GET /api/pricing 200 in 103ms (next.js: 30ms, proxy.ts: 11ms, application-code: 62ms)
- GET /api/articles?limit=6 200 in 111ms (next.js: 58ms, proxy.ts: 14ms, application-code: 38ms)
- GET / 200 in 87ms (next.js: 5ms, proxy.ts: 6ms, application-code: 75ms)
- GET / 200 in 46ms (next.js: 3ms, proxy.ts: 4ms, application-code: 38ms)
- GET / 200 in 45ms (next.js: 3ms, proxy.ts: 4ms, application-code: 38ms)
- GET / 200 in 42ms (next.js: 3ms, proxy.ts: 5ms, application-code: 35ms)
- GET /api/auth/profile 401 in 15ms (next.js: 3ms, proxy.ts: 4ms, application-code: 7ms)
- GET /api/auth/profile 401 in 10ms (next.js: 2ms, proxy.ts: 3ms, application-code: 4ms)
- GET /api/showcase-slides 200 in 15ms (next.js: 5ms, proxy.ts: 4ms, application-code: 5ms)
- GET /api/pricing 200 in 20ms (next.js: 2ms, proxy.ts: 11ms, application-code: 7ms)
- GET /api/articles?limit=6 200 in 13ms (next.js: 3ms, proxy.ts: 3ms, application-code: 7ms)
- GET /api/showcase-slides 200 in 11ms (next.js: 2ms, proxy.ts: 4ms, application-code: 5ms)
- GET /api/articles?limit=6 200 in 12ms (next.js: 3ms, proxy.ts: 3ms, application-code: 6ms)
- GET /api/pricing 200 in 11ms (next.js: 3ms, proxy.ts: 3ms, application-code: 5ms)
+○ Compiling / ...
+ GET / 200 in 6.5s (next.js: 6.1s, proxy.ts: 4ms, application-code: 451ms)
+ GET / 200 in 9.7s (next.js: 9.0s, proxy.ts: 184ms, application-code: 538ms)
+ GET / 200 in 9.7s (next.js: 9.0s, proxy.ts: 186ms, application-code: 521ms)
+ GET /api/health 200 in 1031ms (next.js: 898ms, proxy.ts: 5ms, application-code: 129ms)
+ GET / 200 in 63ms (next.js: 12ms, proxy.ts: 6ms, application-code: 45ms)
+ GET / 200 in 48ms (next.js: 3ms, proxy.ts: 6ms, application-code: 38ms)
