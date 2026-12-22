@@ -7,10 +7,12 @@
 import { NextRequest } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
-import { requireAuth, apiResponse, apiError } from '@/lib/middleware';
+import { requireAuth, checkRateLimit, apiResponse, apiError } from '@/lib/middleware';
+import { apiRateLimiter } from '@/lib/security';
 import {
   buildPaymentForm,
   getPayFastUrl,
+  getMerchantId,
   generatePaymentId,
   formatAmount,
   billingCycleToFrequency,
@@ -27,6 +29,13 @@ export async function POST(request: NextRequest) {
       return authResult.error!;
     }
     const user = authResult.user;
+
+    // Rate limit — checkout creates DB rows (subscription + payment record),
+    // so unthrottled retries can spam the database.
+    const rateResult = await checkRateLimit(request, apiRateLimiter, 'payfast:checkout');
+    if (!rateResult.allowed) {
+      return rateResult.error!;
+    }
 
     // Parse request body
     const body = await request.json();
@@ -136,11 +145,15 @@ export async function POST(request: NextRequest) {
 
     // Create a pending payment record
     try {
+      // Store the merchant id this payment was created for so the ITN
+      // webhook can verify the confirmation actually belongs to our account.
+      const merchantId = getMerchantId();
       await db.paymentRecord.create({
         data: {
           client_id: clientId,
           subscription_id: subscription.id,
           payfast_payment_id: mPaymentId,
+          payfast_merchant_id: merchantId,
           amount,
           status: 'pending',
           description: `${plan.name} - ${billingCycle === 'annual' ? 'Annual' : 'Monthly'}`,

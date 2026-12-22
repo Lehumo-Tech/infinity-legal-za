@@ -95,9 +95,6 @@ export const metadata: Metadata = {
   alternates: {
     canonical: APP_URL,
   },
-  verification: {
-    google: "google-site-verification-code",
-  },
   category: "legal technology",
   icons: {
     icon: [
@@ -252,7 +249,6 @@ export default async function RootLayout({
         <meta name="format-detection" content="telephone=no" />
         <meta name="geo.region" content="ZA" />
         <meta name="geo.placename" content="Johannesburg" />
-        <link rel="canonical" href={APP_URL} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

@@ -16,7 +16,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
-import { verifyITN, isValidPayFastIP, type PayFastITNData } from '@/lib/payfast';
+import { verifyITN, isValidPayFastIP, getMerchantId, type PayFastITNData } from '@/lib/payfast';
 import { createAuditLog } from '@/lib/audit';
 
 export async function POST(request: NextRequest) {
@@ -113,6 +113,30 @@ export async function POST(request: NextRequest) {
         // Release the idempotency lock so PayFast can retry once the record exists.
         await db.webhookEvent.delete({ where: { id: webhookEventRecord.id } }).catch(() => {});
         return new NextResponse('NOT_FOUND', { status: 404 });
+      }
+
+      // SECURITY (Fix: payment integrity): the signature only proves the ITN
+      // came from PayFast — it does NOT prove the paid amount matches what we
+      // charged, nor that it was sent to OUR merchant account. Per the PayFast
+      // ITN spec both amount_gross and merchant_id must be verified against the
+      // stored payment record to prevent amount-tampering / cross-merchant abuse.
+      if (paymentStatus === 'COMPLETE') {
+        const expectedAmount = paymentRecord.amount;
+        const receivedGross = parseFloat(amountGross || '');
+        const receivedMerchantId = itnData.merchant_id;
+
+        if (!Number.isFinite(receivedGross) || Math.abs(receivedGross - expectedAmount) > 0.01) {
+          console.error(
+            `PayFast ITN: Amount mismatch for payment ${mPaymentId}: expected R${expectedAmount}, got ${amountGross}`,
+          );
+          return new NextResponse('AMOUNT_MISMATCH', { status: 400 });
+        }
+        if (receivedMerchantId !== (paymentRecord.payfast_merchant_id || getMerchantId())) {
+          console.error(
+            `PayFast ITN: Merchant ID mismatch for payment ${mPaymentId}: expected ${paymentRecord.payfast_merchant_id || '(configured merchant)'}, got ${receivedMerchantId}`,
+          );
+          return new NextResponse('MERCHANT_MISMATCH', { status: 400 });
+        }
       }
 
       // Build merged metadata

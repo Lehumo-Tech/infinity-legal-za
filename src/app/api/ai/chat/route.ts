@@ -16,10 +16,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { legalChat, clearLegalChat } from '@/lib/llm-service';
 import { checkRateLimit, requireAuth } from '@/lib/middleware';
 import { aiChatRateLimiter, RateLimiter } from '@/lib/security';
+import { registerLimiterConfig } from '@/lib/rate-limit';
 import { db } from '@/lib/db';
 
 // Stricter rate limiter for anonymous users
 const anonymousChatRateLimiter = new RateLimiter(10, 60000); // 10 messages per minute for anonymous
+// Register its config so checkRateLimit() uses the intended 10/min quota —
+// without this it silently fell back to the 60/min apiRateLimiter default.
+registerLimiterConfig(anonymousChatRateLimiter, { max: 10, windowMs: 60_000 });
 
 // ============================================
 // POST HANDLER - Send message to AI chat
