@@ -2,12 +2,15 @@
 bun install v1.3.14 (0d9b296a)
 No packages! Deleted empty lockfile
 
-[1.00ms] done
+[10.00ms] done
 [next-dev] Running bun run dev...
 $ bun --hot index.ts
-[NextDev] Health endpoint on port 3001
-[NextDev] Starting Next.js on port 3000...
-[Next ERR] ⨯ Failed to start server
+58 |     nextProcess = null;
+59 |   });
+60 | }
+61 | 
+62 | // Health check
+63 | co[Next ERR] ⨯ Failed to start server
 [Next ERR] Error: listen EADDRINUSE: address already in use :::3000
     at <unknown> (Error: listen EADDRINUSE: address already in use :::3000)
     at new Promise (<anonymous>) {
@@ -17,12 +20,8 @@ $ bun --hot index.ts
   address: '::',
   port: 3000
 }
-[Next] Attention: Next.js now collects completely anonymous telemetry regarding usage.
-[Next] This information is used to shape Next.js' roadmap and prioritize features.
-[Next] You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
-https://nextjs.org/telemetry
-[Next] 
 [Next] [?25h
+[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 1/50)
 [NextDev] Starting Next.js on port 3000...
@@ -202,7 +201,6 @@ https://nextjs.org/telemetry
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 13/50)
 [NextDev] Starting Next.js on port 3000...
@@ -217,7 +215,6 @@ https://nextjs.org/telemetry
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 14/50)
 [NextDev] Starting Next.js on port 3000...
@@ -232,6 +229,7 @@ https://nextjs.org/telemetry
   port: 3000
 }
 [Next] [?25h
+[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 15/50)
 [NextDev] Starting Next.js on port 3000...
@@ -291,7 +289,6 @@ https://nextjs.org/telemetry
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 19/50)
 [NextDev] Starting Next.js on port 3000...
@@ -306,7 +303,6 @@ https://nextjs.org/telemetry
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 20/50)
 [NextDev] Starting Next.js on port 3000...
@@ -321,7 +317,6 @@ https://nextjs.org/telemetry
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 21/50)
 [NextDev] Starting Next.js on port 3000...
@@ -366,6 +361,7 @@ https://nextjs.org/telemetry
   port: 3000
 }
 [Next] [?25h
+[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 24/50)
 [NextDev] Starting Next.js on port 3000...
@@ -410,6 +406,7 @@ https://nextjs.org/telemetry
   port: 3000
 }
 [Next] [?25h
+[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 27/50)
 [NextDev] Starting Next.js on port 3000...
@@ -484,7 +481,6 @@ https://nextjs.org/telemetry
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 32/50)
 [NextDev] Starting Next.js on port 3000...
@@ -559,7 +555,6 @@ https://nextjs.org/telemetry
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 37/50)
 [NextDev] Starting Next.js on port 3000...
@@ -574,6 +569,7 @@ https://nextjs.org/telemetry
   port: 3000
 }
 [Next] [?25h
+[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 38/50)
 [NextDev] Starting Next.js on port 3000...
@@ -618,7 +614,6 @@ https://nextjs.org/telemetry
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 41/50)
 [NextDev] Starting Next.js on port 3000...
@@ -663,7 +658,6 @@ https://nextjs.org/telemetry
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 44/50)
 [NextDev] Starting Next.js on port 3000...
@@ -693,7 +687,6 @@ https://nextjs.org/telemetry
   port: 3000
 }
 [Next] [?25h
-[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 46/50)
 [NextDev] Starting Next.js on port 3000...
@@ -708,6 +701,7 @@ https://nextjs.org/telemetry
   port: 3000
 }
 [Next] [?25h
+[Next] 
 [NextDev] Process exited with code 1, signal null
 [NextDev] Restarting in 2s... (attempt 47/50)
 [NextDev] Starting Next.js on port 3000...
