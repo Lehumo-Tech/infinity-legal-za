@@ -30,8 +30,10 @@ export async function GET(request: NextRequest) {
 
       // Get additional data in parallel
       const [pendingCases, closedCases, overdueTasks, totalAttorneys, recentCases, recentLeads] = await Promise.all([
-        db.case.count({ where: { status: 'review' } }),
-        db.case.count({ where: { status: 'closed' } }),
+        // "Pending Review" bucket = cases not yet active (intake + review);
+        // counting only 'review' hid every intake case from the status chart.
+        db.case.count({ where: { status: { in: ['intake', 'review'] } } }),
+        db.case.count({ where: { status: { in: ['closed', 'archived'] } } }),
         db.task.count({
           where: {
             due_date: { lt: new Date() },

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import {
   FolderKanban, FileText, BookOpen, CheckCircle2, Shield,
   Lock, KeyRound, ArrowRight, Menu, X, Send, Bot, Sparkles,
@@ -1453,8 +1453,22 @@ export function IntakeForm({ onSignUp }: { onSignUp?: (email?: string, name?: st
             <p className="text-[11px] text-slate-500">Reference: {result.id}</p>
           </div>
         </div>
-        <div className="text-sm text-slate-700 whitespace-pre-wrap bg-white/50 p-5 rounded-xl border border-white/60 max-h-80 overflow-y-auto leading-relaxed">
-          {result.ai_analysis}
+        <div className="text-sm text-slate-700 bg-white/50 p-5 rounded-xl border border-white/60 max-h-80 overflow-y-auto leading-relaxed">
+          {/* AI returns markdown — render it properly instead of raw ## / ** markers */}
+          <Suspense fallback={<span className="whitespace-pre-wrap">{result.ai_analysis}</span>}>
+            <ReactMarkdown
+              components={{
+                h1: ({ children }) => <h1 className="text-lg font-bold text-[#0c1e3c] mb-2 mt-4 first:mt-0">{children}</h1>,
+                h2: ({ children }) => <h2 className="text-base font-bold text-[#0c1e3c] mb-2 mt-4 first:mt-0">{children}</h2>,
+                h3: ({ children }) => <h3 className="text-sm font-semibold text-[#0c1e3c] mb-1.5 mt-3 first:mt-0">{children}</h3>,
+                p: ({ children }) => <p className="mb-3 last:mb-0">{children}</p>,
+                ul: ({ children }) => <ul className="list-disc list-inside mb-3 space-y-1">{children}</ul>,
+                ol: ({ children }) => <ol className="list-decimal list-inside mb-3 space-y-1">{children}</ol>,
+                strong: ({ children }) => <strong className="font-semibold text-[#0c1e3c]">{children}</strong>,
+                hr: () => <hr className="my-3 border-slate-200" />,
+              }}
+            >{result.ai_analysis}</ReactMarkdown>
+          </Suspense>
         </div>
         <div className="mt-5 flex gap-3">
           <Button onClick={() => setResult(null)} variant="outline" className="flex-1 rounded-xl h-11 text-sm">New Intake</Button>

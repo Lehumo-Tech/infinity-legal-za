@@ -1,7 +1,10 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo, Suspense, lazy } from 'react';
 import Image from 'next/image';
+// ReactMarkdown is only rendered once an AI answer arrives — lazy-load it so
+// anonymous visitors don't pay for the parser in the landing bundle.
+const ReactMarkdown = lazy(() => import('react-markdown'));
 import {
   Users, FolderKanban, Target, FileText, Shield, TrendingUp,
   Bell, Search, ChevronRight, Activity, Clock, AlertTriangle, CheckCircle2,
@@ -742,30 +745,30 @@ export default function HomePageClient() {
             dashboard's .glass-dark cards (later in DOM, also stacking contexts
             from backdrop-filter) paint OVER this header's dropdowns, making
             the user-menu / Sign Out button unclickable. */}
-        <header className="glass-nav h-14 flex items-center justify-between px-3 sm:px-6 flex-shrink-0 relative z-40">
-          <div className="flex items-center gap-3">
+        <header className="glass-nav h-14 flex items-center justify-between gap-2 px-3 sm:px-6 flex-shrink-0 relative z-40 overflow-hidden">
+          <div className="flex items-center gap-3 min-w-0">
             <button onClick={() => setMobileMenuOpen(true)} className="md:hidden p-2 -ml-1 hover:bg-slate-100 rounded-lg transition-colors" aria-label="Open menu">
               <Menu className="w-5 h-5 text-slate-600" />
             </button>
             {/* Breadcrumbs */}
-            <nav className="flex items-center gap-1.5 text-sm">
+            <nav className="flex items-center gap-1.5 text-sm min-w-0">
               <button
                 onClick={() => setShowLanding(true)}
-                className="text-[#7a94b8] hover:text-[#0c1e3c] transition-colors duration-200 flex items-center gap-1"
+                className="text-[#7a94b8] hover:text-[#0c1e3c] transition-colors duration-200 flex items-center gap-1 flex-shrink-0"
                 title="Visit Homepage"
               >
                 <HomeIcon className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Home</span>
               </button>
-              <ChevronRight className="w-3 h-3 text-slate-300" />
-              <span className="font-semibold text-[#0c1e3c] capitalize">{currentView.replace('-', ' ')}</span>
+              <ChevronRight className="w-3 h-3 text-slate-300 flex-shrink-0" />
+              <span className="font-semibold text-[#0c1e3c] capitalize truncate">{currentView.replace('-', ' ')}</span>
             </nav>
-            <Badge className="bg-[#c9a84c]/5 text-[#a88832] text-[9px] font-medium border-0 hover:bg-[#c9a84c]/10 transition-colors duration-200">
+            <Badge className="hidden sm:inline-flex bg-[#c9a84c]/5 text-[#a88832] text-[9px] font-medium border-0 hover:bg-[#c9a84c]/10 transition-colors duration-200 flex-shrink-0">
               <ShieldCheck className="w-3 h-3 mr-1" />
               POPIA
             </Badge>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-shrink-0">
             {/* Search bar */}
             <div className="relative hidden sm:block">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -1572,9 +1575,12 @@ function CasesView({ cases, page, total, onPageChange, onRefresh, token, user, s
             <Button size="sm" variant="ghost" onClick={onRefresh} className="text-slate-500 hover:text-[#0c1e3c]">
               <RefreshCw className="w-4 h-4" />
             </Button>
-            <Button size="sm" className="btn-gold px-4" onClick={() => setShowNewCase(true)}>
-              <Plus className="w-4 h-4 mr-1.5" /> New Case
-            </Button>
+            {/* CREATE_CASE is staff-only in the API RBAC (clients get 403) — hide for client role */}
+            {user?.role !== 'client' && (
+              <Button size="sm" className="btn-gold px-4" onClick={() => setShowNewCase(true)}>
+                <Plus className="w-4 h-4 mr-1.5" /> New Case
+              </Button>
+            )}
           </div>
         </div>
 
@@ -2238,7 +2244,27 @@ function ConsultationsView({ token, consultations, onRefresh, user, staff }: {
     meeting_type: 'in_person', notes: '',
   });
 
-  const attorneys = staff.filter(s => s.role === 'attorney');
+  // Advisor directory for the booking dropdown. Loaded from /api/staff/advisors
+  // (minimal fields, any authenticated user) — NOT from /api/staff, which is
+  // VIEW_USERS-gated and 403s for clients; previously the dropdown rendered
+  // empty for every role because loadStaff() never ran on this view.
+  const [advisors, setAdvisors] = useState<{ id: string; full_name: string; department: string | null; role: string }[]>([]);
+  useEffect(() => {
+    if (!token || advisors.length > 0) return;
+    (async () => {
+      try {
+        const res = await fetch('/api/staff/advisors', { headers: { Authorization: `Bearer ${token}` } });
+        const data = await res.json();
+        if (data.success) setAdvisors(data.data || []);
+      } catch (e) {
+        console.error('Advisors load error:', e);
+      }
+    })();
+  }, [token, advisors.length]);
+
+  const attorneys = advisors.length > 0
+    ? advisors
+    : staff.filter(s => s.role === 'attorney'); // fallback: staff users already have the list in props
 
   const handleCreate = async () => {
     if (!token) return;
@@ -3309,11 +3335,22 @@ function AskInfinityBubble() {
   const [isLoading, setIsLoading] = useState(false);
   const [lastProvider, setLastProvider] = useState<string>('');
   const chatEndRef = useRef<HTMLDivElement>(null);
+  // Messages container — scroll IT to the bottom on new messages. scrollIntoView()
+  // on the sentinel also scrolls the whole page/dashboard, which shifts the
+  // widget out of view and clips the latest message behind the input bar.
+  const chatScrollRef = useRef<HTMLDivElement>(null);
+  const scrollToChatBottom = () => {
+    const c = chatScrollRef.current;
+    if (c) c.scrollTop = c.scrollHeight;
+  };
   const inputRef = useRef<HTMLInputElement>(null);
   const sessionIdRef = useRef(Math.random().toString(36).substring(2, 15));
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    scrollToChatBottom();
+    // ReactMarkdown lazy-mounts after the message lands — re-pin after paint.
+    const t = setTimeout(scrollToChatBottom, 120);
+    return () => clearTimeout(t);
   }, [messages, isOpen]);
 
   const sendMessage = async () => {
@@ -3438,7 +3475,7 @@ function AskInfinityBubble() {
           </div>
 
           {/* Messages */}
-          <div className="flex-1 overflow-y-auto p-3 space-y-2.5 bg-gradient-to-b from-slate-50 to-white custom-scrollbar">
+          <div ref={chatScrollRef} className="flex-1 overflow-y-auto p-3 space-y-2.5 bg-gradient-to-b from-slate-50 to-white custom-scrollbar">
             {messages.map((msg, i) => (
               <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                 <div className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 ${
@@ -3459,7 +3496,19 @@ function AskInfinityBubble() {
                       )}
                     </div>
                   )}
-                  <p className="text-xs leading-relaxed whitespace-pre-wrap">{msg.content}</p>
+                  <div className="text-xs leading-relaxed">
+                    <Suspense fallback={<span className="whitespace-pre-wrap">{msg.content}</span>}>
+                      <ReactMarkdown
+                        components={{
+                          p: ({ children }) => <p className="whitespace-pre-wrap">{children}</p>,
+                          ul: ({ children }) => <ul className="list-disc list-inside my-1 space-y-0.5">{children}</ul>,
+                          ol: ({ children }) => <ol className="list-decimal list-inside my-1 space-y-0.5">{children}</ol>,
+                          strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
+                          a: ({ children }) => <span className="underline">{children}</span>,
+                        }}
+                      >{msg.content}</ReactMarkdown>
+                    </Suspense>
+                  </div>
                 </div>
               </div>
             ))}
@@ -3538,11 +3587,19 @@ function AskInfinityChat() {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
+  // Scroll the messages container itself (NOT scrollIntoView on the sentinel —
+  // that also scrolls the whole dashboard and clips the reply behind the bar).
+  const chatScrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const sessionIdRef = useRef(Math.random().toString(36).substring(2, 15));
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const c = chatScrollRef.current;
+    if (!c) return;
+    c.scrollTop = c.scrollHeight;
+    // ReactMarkdown lazy-mounts after the message lands — re-pin after paint.
+    const t = setTimeout(() => { c.scrollTop = c.scrollHeight; }, 120);
+    return () => clearTimeout(t);
   }, [messages]);
 
   const sendMessage = async () => {
@@ -3616,6 +3673,7 @@ function AskInfinityChat() {
 
       {/* Chat Messages — announced to screen readers as new replies arrive */}
       <div
+        ref={chatScrollRef}
         className="flex-1 overflow-y-auto p-4 space-y-3 max-h-[340px] custom-scrollbar"
         role="log"
         aria-live="polite"
@@ -3634,7 +3692,19 @@ function AskInfinityChat() {
                   <span className="text-[10px] font-medium text-[#c9a84c]">Ask Infinity</span>
                 </div>
               )}
-              <div className="text-sm leading-relaxed whitespace-pre-wrap">{msg.content}</div>
+              <div className="text-sm leading-relaxed">
+                <Suspense fallback={<span className="whitespace-pre-wrap">{msg.content}</span>}>
+                  <ReactMarkdown
+                    components={{
+                      p: ({ children }) => <p className="whitespace-pre-wrap">{children}</p>,
+                      ul: ({ children }) => <ul className="list-disc list-inside my-1 space-y-0.5">{children}</ul>,
+                      ol: ({ children }) => <ol className="list-decimal list-inside my-1 space-y-0.5">{children}</ol>,
+                      strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
+                      a: ({ children }) => <span className="underline">{children}</span>,
+                    }}
+                  >{msg.content}</ReactMarkdown>
+                </Suspense>
+              </div>
             </div>
           </div>
         ))}

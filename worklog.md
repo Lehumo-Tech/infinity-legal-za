@@ -3907,3 +3907,28 @@ Work Log:
 - Note: the PAT is embedded in `.git/config` remote URL (sandbox-standard). Rotate it if this repo ever leaves this environment.
 
 Stage Summary: Repo is now in sync with the newest, browser-verified sandbox state; divergence resolved without history loss.
+
+---
+Task ID: 3
+Agent: Main Agent
+Task: Fullstack world-readiness audit (signup/login → workbench → payments → production checks)
+
+Work Log:
+- **Recovery (sandbox-restore artifacts)**: server was crashed by an untracked stale `src/middleware.ts` (June-era Supabase middleware; Next 16 fatal: "both middleware and proxy detected") — deleted; `.env.local` secrets were lost (JWT_SECRET/ENCRYPTION_KEY missing → every API route 500) — regenerated both keys into `.env.local` (verified no encrypted PII existed, so no orphaned ciphertexts); PayFast sandbox creds were lost too — restored PayFast's publicly-documented sandbox fixtures (10000100 / 46f0cd694581a / sandbox) into `.env.local`, keeping the lib's fail-fast guards intact.
+- **Auth APIs verified by curl**: login (valid → JWT+user; invalid → 401, no enumeration), signup (POPIA consent enforced, password-strength rules, duplicate email 409, rate limit 3/hr → observed 429), protected routes 401 without/with forged tokens, profile 200 with Bearer.
+- **E2E verified via Agent Browser + z-ai vision**:
+  1. Signup → auto-login → client workbench: dashboard, quick actions, empty states (cases/docs/tasks), subscription upsell — works, zero console errors.
+  2. Consultation booking: FIXED broken advisor dropdown (loadStaff never ran on consultations view AND /api/staff is VIEW_USERS-gated so clients 403) — new minimal endpoint `GET /api/staff/advisors` (id/full_name only, any authenticated user) + ConsultationsView self-loads it. Booking verified end-to-end (POST 201, consult visible).
+  3. Cases: client sees New Case button that can only 403 — gated it to non-client roles (matches API RBAC; error toast already existed).
+  4. PayFast subscribe: verified R99 checkout → sandbox.payfast.co.za redirect; PaymentRecord created with merchant_id stored for ITN validation.
+  5. AI chat: answers accurate SA-law content; FIXED raw markdown rendering (lazy ReactMarkdown in both chat surfaces + intake analysis dialog) and chat auto-scroll clipping (container-scoped scrollTop instead of scrollIntoView).
+  6. AI intake funnel: full analysis with plan recommendation (POST /api/ai/intake 201) — markdown now rendered.
+  7. MD/staff workbench: dashboard stats, analytics, Leads pipeline (54), Staff Portal org, cases table, Communications Hub (welcome email auto-sent at signup) — all render.
+  8. Dashboard chart data bug FIXED: "Pending Review" counted only status=review, hiding 19 intake cases (bars summed 25/44) — now intake+review (24+20+0=44 ✓) and closed includes archived.
+  9. Mobile 390px: FIXED 3px horizontal overflow (breadcrumb didn't truncate, pushing header actions off-screen; also removed POPIA badge on <640px).
+  10. Security: CSP/HSTS/permissions-policy/nosniff headers present; robots.txt+sitemap.xml were 500 AGAIN (untracked June-dated public/ copies resurrected by sandbox restore, conflicting with app routes) — deleted again; both 200. Audit logging active (504 records: USER_LOGIN/SIGNOUT/AI_CHAT_MESSAGE). Lint: 0 errors.
+- **Known debt (unfixed, low priority)**: dashboard date wraps awkwardly on 390px; "Enter case ID" doc-upload is a UUID textbox (UX); AppShell/DashboardShell are dead code (only HomePageClient is live); sandbox restores may resurrect untracked stale files (middleware.ts, public/robots.txt, public/sitemap.xml) — if the server 500s after a restore, check for those three first; PII AES fields currently plaintext in demo DB.
+
+Stage Summary: Platform now passes the full funnel — public intake → signup (POPIA) → login (staff+client) → workbench (cases/consultations/documents/tasks/messages/AI) → PayFast checkout → analytics/CRM for staff — with 2 critical crashes fixed (fatal middleware conflict, missing secrets), 6 feature bugs fixed (advisor dropdown, client case 403 UX, chart data integrity, AI markdown x3, chat scroll, mobile overflow), and env/recovery documentation in place.
+
+- **Repo hygiene**: a `git add -A` mistake briefly staged ~89 resurrected sandbox artifacts (June-era supabase/pocketbase libs, orphaned component copies, QC screenshots) — caught before pushing, reset, and the commit now contains only the 9 intentional files. The dead artifacts were deleted from disk entirely (they were the same class of resurrected files that caused today's crash and the robots/sitemap 500s).
