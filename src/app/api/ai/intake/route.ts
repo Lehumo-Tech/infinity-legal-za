@@ -12,7 +12,7 @@ import { NextRequest } from 'next/server';
 import { analyzeIntake } from '@/lib/llm-service';
 import { db } from '@/lib/db';
 import { apiError, apiResponse, checkRateLimit, createPaginationResult, getPaginationParams, parseJsonBody, requireAuth } from '@/lib/middleware';
-import { intakeRateLimiter, isValidEmail, sanitizeString } from '@/lib/security';
+import { intakeRateLimiter, isValidEmail, sanitizeString, isBotSubmission } from '@/lib/security';
 import { isStaff, type RoleKey } from '@/lib/auth';
 
 // ============================================
@@ -76,6 +76,24 @@ export async function POST(request: NextRequest) {
     const parsed = await parseJsonBody(request);
     if (!parsed.ok) return parsed.error;
     const body = parsed.data;
+
+    // Bot protection: honeypot + time-trap. Detected bots get the normal
+    // success shape (same fields, plausible reference) but NO record is
+    // created and no AI call is made — silent discard, no feedback signal.
+    if (isBotSubmission(body)) {
+      return apiResponse(
+        {
+          id: `temp-${Date.now()}`,
+          ai_analysis:
+            'Thank you for your submission. Our legal team will review your matter and a consultant will contact you within 24 hours to discuss the next steps.',
+          case_type: 'other',
+          status: 'analyzed',
+          _meta: { provider: 'none', model: 'none', saved: false },
+        },
+        201,
+      );
+    }
+
     const { name, email, phone, caseType, description, urgency, consent_given, popia_consent } = body;
 
     // ---- Validation ----

@@ -97,6 +97,12 @@ export function LoginScreen({ onLogin, loading, error, initialSignup, onBackToHo
   const [signupPassword, setSignupPassword] = useState('');
   const [popiaConsent, setPopiaConsent] = useState(false);
   const [signupLoading, setSignupLoading] = useState(false);
+
+  // Bot protection state: honeypot field + form-mount timestamp (time-trap).
+  // Sent as _hp/_ts; the server silently rejects bot submissions (see
+  // isBotSubmission in src/lib/security.ts).
+  const [honeypot, setHoneypot] = useState('');
+  const [signupMountedAt] = useState(() => Date.now());
   const [signInLoading, setSignInLoading] = useState(false);
   const [signupSuccess, setSignupSuccess] = useState('');
   const [signupError, setSignupError] = useState('');
@@ -159,6 +165,8 @@ export function LoginScreen({ onLogin, loading, error, initialSignup, onBackToHo
         full_name: signupName,
         phone: signupPhone || undefined,
         popia_consent: popiaConsent,
+        _hp: honeypot,
+        _ts: signupMountedAt,
       });
 
       if (result.success) {
@@ -485,6 +493,18 @@ export function LoginScreen({ onLogin, loading, error, initialSignup, onBackToHo
             {/* Sign Up Form */}
             <div className={`transition-all duration-300 ${isSignup ? 'opacity-100 translate-y-0' : 'opacity-0 absolute inset-0 pointer-events-none translate-y-2'}`}>
               <div className="space-y-4">
+                {/* Bot honeypot — visually hidden, never filled by humans.
+                    Bots that fill every input will set this and get rejected server-side. */}
+                <input
+                  type="text"
+                  name="company"
+                  aria-hidden="true"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={honeypot}
+                  onChange={e => setHoneypot(e.target.value)}
+                  style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', opacity: 0, pointerEvents: 'none' }}
+                />
                 <div>
                   <Label htmlFor="signup-name" className="text-[12px] font-medium text-slate-700">Full Name</Label>
                   <Input id="signup-name" value={signupName} onChange={e => setSignupName(e.target.value)} placeholder="John Doe" className="mt-1.5 h-10 input-premium transition-all duration-200" />

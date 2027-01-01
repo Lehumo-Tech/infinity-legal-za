@@ -16,7 +16,7 @@
 
 import { NextRequest } from 'next/server';
 import { validatePasswordStrength } from '@/lib/auth';
-import { signupRateLimiter, isValidEmail, sanitizeString } from '@/lib/security';
+import { signupRateLimiter, isValidEmail, sanitizeString, isBotSubmission } from '@/lib/security';
 import { apiError, apiResponse, checkRateLimit, parseJsonBody, validateBodySize, validateCSRF } from '@/lib/middleware';
 import { createAuditLog, logConsent } from '@/lib/audit';
 import { createLocalUser } from '@/lib/local-auth';
@@ -44,6 +44,13 @@ export async function POST(request: NextRequest) {
     const parsed = await parseJsonBody(request);
     if (!parsed.ok) return parsed.error;
     const body = parsed.data;
+
+    // Bot protection: honeypot + time-trap (see isBotSubmission docs).
+    // Generic error — a bot gets no signal about which check caught it.
+    if (isBotSubmission(body)) {
+      return apiError('Signup failed. Please try again.', 400, 'SIGNUP_FAILED');
+    }
+
     const { email, password, full_name, phone, consent_given, popia_consent } = body;
 
     // Signup is always 'client' role — no role escalation possible

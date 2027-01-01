@@ -9,7 +9,7 @@
 import { NextRequest } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
-import { sanitizeString, isValidEmail, contactRateLimiter } from '@/lib/security';
+import { sanitizeString, isValidEmail, contactRateLimiter, isBotSubmission } from '@/lib/security';
 import { apiError, apiResponse, checkRateLimit, parseJsonBody } from '@/lib/middleware';
 import { createAuditLog, logConsent } from '@/lib/audit';
 
@@ -23,6 +23,19 @@ export async function POST(request: NextRequest) {
     const parsed = await parseJsonBody(request);
     if (!parsed.ok) return parsed.error;
     const body = parsed.data;
+
+    // Bot protection: honeypot + time-trap — silent discard (no log record,
+    // no audit entry) with the normal success shape so bots get no signal.
+    if (isBotSubmission(body)) {
+      return apiResponse(
+        {
+          message: 'Your message has been received. Our team will get back to you shortly.',
+          id: `temp-${Date.now()}`,
+        },
+        201,
+      );
+    }
+
     const { name, email, phone, subject, message } = body;
 
     if (!name || !email || !message) {

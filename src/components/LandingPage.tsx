@@ -1420,6 +1420,10 @@ export function IntakeForm({ onSignUp }: { onSignUp?: (email?: string, name?: st
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState('');
 
+  // Bot protection: honeypot + form-mount timestamp (time-trap)
+  const [honeypot, setHoneypot] = useState('');
+  const [mountedAt] = useState(() => Date.now());
+
   const handleSubmit = async () => {
     setLoading(true);
     setError('');
@@ -1427,7 +1431,7 @@ export function IntakeForm({ onSignUp }: { onSignUp?: (email?: string, name?: st
       const res = await fetch('/api/ai/intake', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, phone, caseType, description, urgency, consent_given: consentGiven, popia_consent: popiaConsent }),
+        body: JSON.stringify({ name, email, phone, caseType, description, urgency, consent_given: consentGiven, popia_consent: popiaConsent, _hp: honeypot, _ts: mountedAt }),
       });
       const data = await res.json();
       if (data.success) {
@@ -1480,6 +1484,17 @@ export function IntakeForm({ onSignUp }: { onSignUp?: (email?: string, name?: st
 
   return (
     <div className="space-y-5">
+      {/* Bot honeypot — visually hidden, never filled by humans */}
+      <input
+        type="text"
+        name="website"
+        aria-hidden="true"
+        tabIndex={-1}
+        autoComplete="off"
+        value={honeypot}
+        onChange={e => setHoneypot(e.target.value)}
+        style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', opacity: 0, pointerEvents: 'none' }}
+      />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <Label htmlFor="intake-name" className="text-[12px] font-medium text-slate-700">Full Name *</Label>

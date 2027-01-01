@@ -26,7 +26,7 @@
  *   EMAIL_FROM="Infinity Legal SA <onboarding@resend.dev>"
  */
 
-import nodemailer from 'nodemailer';
+import { createTransport, type Mail } from 'nodemailer';
 import { Resend } from 'resend';
 import { db } from '@/lib/db';
 
@@ -58,12 +58,14 @@ function getActiveProvider(): 'smtp' | 'resend' | 'simulated' {
 // SMTP TRANSPORT (lazy singleton)
 // ============================================
 
-let transporter: nodemailer.Transporter | null = null;
+// nodemailer v10 exports named types — `Mail` is the transporter instance
+// type (previously `nodemailer.Transporter`).
+let transporter: Mail | null = null;
 
-function getSmtpTransporter(): nodemailer.Transporter {
+function getSmtpTransporter(): Mail {
   if (transporter) return transporter;
 
-  transporter = nodemailer.createTransport({
+  transporter = createTransport({
     host: SMTP_HOST,
     port: SMTP_PORT,
     secure: SMTP_SECURE,

@@ -116,6 +116,25 @@ function addSecurityHeaders(response: NextResponse): void {
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  // ============================================
+  // FORCE HTTPS (production only)
+  // ============================================
+  // If we're behind a reverse proxy that reports the request arrived over
+  // plain HTTP, permanently redirect to the HTTPS equivalent. Skipped in
+  // development (local dev server) and for localhost/127.0.0.1 hosts.
+  // This complements the HSTS header below: HSTS stops repeat downgrade
+  // attempts, this redirect catches the first one.
+  if (process.env.NODE_ENV === 'production') {
+    const proto = request.headers.get('x-forwarded-proto') || '';
+    const host = request.headers.get('x-forwarded-host') || request.headers.get('host') || '';
+    const isLocalHost = host.startsWith('localhost') || host.startsWith('127.0.0.1');
+    if (proto.split(',')[0].trim() === 'http' && !isLocalHost) {
+      const httpsUrl = new URL(request.url);
+      httpsUrl.protocol = 'https:';
+      return NextResponse.redirect(httpsUrl, 308);
+    }
+  }
+
   // Skip static files and Next.js internals.
   // NOTE: the "has a dot in the last segment" heuristic only skips NON-API
   // paths — a dotted API path (e.g. /api/tasks/1.2) must still flow through

@@ -68,6 +68,10 @@ interface SignUpData {
   full_name: string;
   phone?: string;
   popia_consent: boolean;
+  /** Bot protection — honeypot value (should stay empty). Optional for API consumers. */
+  _hp?: string;
+  /** Bot protection — form-mount timestamp (ms epoch). Optional for API consumers. */
+  _ts?: number;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -291,6 +295,8 @@ export function AuthProvider({
           phone: signUpData.phone || undefined,
           consent_given: signUpData.popia_consent,
           popia_consent: signUpData.popia_consent,
+          _hp: signUpData._hp,
+          _ts: signUpData._ts,
         }),
       });
 

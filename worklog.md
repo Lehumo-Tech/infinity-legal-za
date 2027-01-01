@@ -3979,3 +3979,38 @@ Work Log:
 - Pushed `fa803ac..b664769 main -> main`; verified remote HEAD == local HEAD == b664769; working tree clean.
 
 Stage Summary: Sandbox and github.com/Lehumo-Tech/infinity-legal-za fully synchronized at b664769 with zero force-pushes; complete history retained (ECC optimization, world-readiness audit, QC pass, final sync).
+
+---
+Task ID: 6
+Agent: Main Agent
+Task: Security hardening pass — 20-point checklist (hide keys, purge git secrets, encrypt PII, IDOR locks, bot protection, HTTPS, dependency scan)
+
+Work Log:
+
+- **Sandbox recovery (third time)**: .env.local wiped again — regenerated JWT_SECRET/ENCRYPTION_KEY per documented procedure; server healthy. **Key-rotation consequence handled**: 7 QA-test users had phones encrypted with the now-lost key (safeDecrypt would return garbage) — nulled those 7 orphaned ciphertexts (scripts/null-orphaned-ciphertext.ts), then ran the existing one-time migration (scripts/encrypt-existing-pii.ts): **67 seed-user phones that had never been encrypted are now AES-256-GCM at rest. Final DB state: 0 plaintext PII, 67 ciphertext, verified via scripts/audit-encryption-state.ts.**
+
+- **Checklist verification matrix (item → verdict)**:
+  1. Hide API keys ✅ — only NEXT_PUBLIC_* (public-by-design) client-side; zero hardcoded keys; secrets in gitignored .env.local (0600); fail-fast guards.
+  2. Purge Git secrets ✅ — FULL-history blob scan (every object in every commit): zero real secrets ever committed (4 pattern hits = Go stdlib regex constants in PocketBase binary + doc comments); only .env.example tracked.
+  3. Public DB key ✅ N/A-documented — Supabase fully removed (legacy comments only); Prisma+SQLite server-only; no DB creds reach the browser.
+  4. RLS ✅ app-layer-equivalent — SQLite has no RLS; enforced instead by edge-proxy auth gate + requireAuth on every route + ownership scoping (cases/tasks/consultations/documents verified).
+  5. Encrypt sensitive data ✅ — transparent AES-256-GCM Prisma extension (User.id_number/phone/emergency_contact/next_of_kin, Client.id_number, Message.content) + at-rest migration run this pass (see above).
+  6. Server-side auth ✅ — edge 401 gate on all non-public /api/*, requireAuth + RBAC matrix per route (89/89 re-verified).
+  7. Lock record access ✅ **+ FIX** — documents POST had an IDOR: any authenticated user could attach a document to ANY case (existence check only). Now: clients only their own cases (via Case.client.user_id), attorneys only assigned cases, staff any (mirrors GET scoping and [id] ownership check). Verified E2E: client → foreign case = 403; staff = 201.
+  8. Block field tampering ✅ — signup forces role='client'; document type/status enum whitelists; 'approved' status needs APPROVE_DOCUMENT permission; no mass-assignment surface (explicit destructure everywhere).
+  9. Secure session cookies ✅ — httpOnly + Secure(prod) + SameSite=Lax + 7d (login & signup).
+  10. Hash passwords ✅ — bcrypt cost 12; all DB hashes verified $2-prefixed.
+  11. Rate limit login ✅ — 5/5min per IP:identity, 429 (QA-verified).
+  12. Bot protection ✅ **NEW** — isBotSubmission() in security.ts: honeypot (_hp) + time-trap (_ts <1.5s or forged-future) on signup/contact/intake/ai-intake. Silent-discard (fake success, no record/AI call) for lead forms; generic 400 for signup. LoginScreen + IntakeForm wired with hidden honeypot + mount timestamp. Direct API consumers unaffected (absent _hp/_ts pass).
+  13. Parameterize queries ✅ — zero $queryRaw/$executeRaw in codebase.
+  14. Validate all input ✅ — validateInput + enum whitelists + body-size caps (8KB signup) + shared parseJsonBody 400s.
+  15. Escape user content ✅ — React auto-escaping; 2 dangerouslySetInnerHTML sites audited (shadcn chart CSS constants, static JSON-LD) both safe; ReactMarkdown renders AI output; sanitizeString strips XSS vectors.
+  16. Restrict file uploads ✅ **NEW** — documents POST: 16-entry MIME whitelist, 25MB size cap, sanitizeFilename, path-traversal/absolute-path rejection. Verified: 400s on traversal/exe-MIME/oversize.
+  17. Trim API responses ✅ — all 20 user-fetching routes use explicit select without password; signup/login return trimmed shapes.
+  18. Security headers ✅ — CSP (no unsafe-eval in prod, strict frame-ancestors in prod), HSTS 2y preload, nosniff, Referrer-Policy, Permissions-Policy, COOP/CORP, XFO(prod) — all verified present on live responses.
+  19. Force HTTPS ✅ **NEW** — proxy.ts: prod-only 308 redirect when x-forwarded-proto=http (dev/localhost exempt); complements HSTS.
+  20. Scan dependencies ✅ — bun audit: **154 vulns (7 critical) → 94 (0 runtime-direct)**. UPDATED: next 16.3.0→16.5.3 (fixed 4 critical RCEs: Image-Optimization SVG/AVIF, next/og, use-cache typed arrays), @sentry/nextjs 10.66.0→10.78.3 (critical tunnel-route middleware bypass), next-intl 4.3.4→4.17.5 (open redirect + prototype pollution), zod 4.3.5→4.6.7 (memory exhaustion), nodemailer 9.0.1→10.6.11 (SMTP parsing DoS chain; migrated type imports to v10 named-export style), sharp 0.34.3→0.35.6 (libvips/libheif CVE-2026 chain), uuid→11.1.1. REMOVED unused twilio (pulled vulnerable axios). Remaining 94 = dev-toolchain transitive only (eslint cross-spawn = Windows-dev-only; eslint-plugin-react-hooks nested zod = dev-only) — accepted + documented.
+
+- **Regression (all green on Next 16.5.3)**: lint 0 errors (1 pre-existing warning); unit 101/101; API contract suite 89/89; new security verification 20/20 (12 bot-protection/header checks via scripts/verify-security-hardening.sh + 8 IDOR/upload checks via scripts/verify-idor-fix.sh). New permanent QA artifacts committed for future passes.
+
+Stage Summary: 20-point security checklist executed end-to-end. 3 new protections added (bot honeypot+time-trap on 4 public forms, HTTPS force-redirect in prod, upload MIME/size/path restrictions), 2 real vulnerabilities fixed (documents IDOR, 67 plaintext PII rows), 7 vulnerable runtime dependencies updated and 1 dead dependency removed, and 13 items verified as already-correct with evidence. Platform regressed clean: 101/101 unit, 89/89 API contract, 20/20 security checks, 0 lint errors, on Next 16.5.3 with zero known runtime-direct CVEs.

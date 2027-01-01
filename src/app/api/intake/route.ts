@@ -18,7 +18,7 @@ import { NextRequest } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { apiError, apiResponse, checkRateLimit, parseJsonBody } from '@/lib/middleware';
-import { intakeRateLimiter, isValidEmail, sanitizeString } from '@/lib/security';
+import { intakeRateLimiter, isValidEmail, sanitizeString, isBotSubmission } from '@/lib/security';
 import { analyzeIntake } from '@/lib/llm-service';
 
 // Valid enum values per Prisma schema
@@ -101,6 +101,22 @@ export async function POST(request: NextRequest) {
     const parsed = await parseJsonBody(request);
     if (!parsed.ok) return parsed.error;
     const body = parsed.data;
+
+    // Bot protection: honeypot + time-trap — silent discard (no lead/case/user
+    // created, no AI call) with the normal success shape so bots get no signal.
+    if (isBotSubmission(body)) {
+      return apiResponse(
+        {
+          id: `temp-${Date.now()}`,
+          ai_analysis:
+            'Thank you for your submission. Our legal team will review your matter and a consultant will contact you within 24 hours to discuss the next steps.',
+          case_type: 'other',
+          status: 'submitted',
+        },
+        201,
+      );
+    }
+
     const { name, email, phone, caseType, description, urgency, consent_given, popia_consent, opposing_party, estimated_value } = body;
 
     // ---- Validation ----

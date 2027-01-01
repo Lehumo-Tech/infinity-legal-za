@@ -71,6 +71,42 @@ export const communicationsRateLimiter = new RateLimiter(30, 60000); // 30 messa
 export { RateLimiter };
 
 // ============================================
+// BOT DETECTION (honeypot + time-trap)
+// ============================================
+
+/**
+ * Detect automated form submissions.
+ *
+ * 1. HONEYPOT: clients render a visually-hidden `_hp` field. Humans never
+ *    fill it; bots that scrape and fill every input submit a value.
+ * 2. TIME-TRAP: clients send `_ts` = form-mount timestamp (ms epoch).
+ *    A submission <1.5s after mount is a bot. Only enforced when `_ts` is
+ *    provided — direct API consumers (tests, integrations) that omit it are
+ *    unaffected.
+ *
+ * Routes should treat a detected bot as a SILENT success (return the normal
+ * success shape without side effects) so bots get no feedback signal —
+ * except signup, where the auto-login contract requires a real token, so it
+ * returns a generic error instead.
+ */
+export function isBotSubmission(body: unknown): boolean {
+  if (!body || typeof body !== 'object') return false;
+  const b = body as Record<string, unknown>;
+
+  const hp = b._hp;
+  if (typeof hp === 'string' && hp.trim() !== '') return true;
+
+  const ts = b._ts;
+  if (typeof ts === 'number' && Number.isFinite(ts)) {
+    const elapsed = Date.now() - ts;
+    // Negative beyond clock-skew tolerance (>10s in the future) = forged
+    if (elapsed < -10_000) return true;
+    if (elapsed >= -10_000 && elapsed < 1_500) return true;
+  }
+  return false;
+}
+
+// ============================================
 // INPUT SANITIZATION
 // ============================================
 
