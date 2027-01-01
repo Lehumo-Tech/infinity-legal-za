@@ -17,7 +17,7 @@
 import { NextRequest } from 'next/server';
 import { validatePasswordStrength } from '@/lib/auth';
 import { signupRateLimiter, isValidEmail, sanitizeString } from '@/lib/security';
-import { apiResponse, apiError, checkRateLimit, validateBodySize, validateCSRF } from '@/lib/middleware';
+import { apiError, apiResponse, checkRateLimit, parseJsonBody, validateBodySize, validateCSRF } from '@/lib/middleware';
 import { createAuditLog, logConsent } from '@/lib/audit';
 import { createLocalUser } from '@/lib/local-auth';
 import { db } from '@/lib/db';
@@ -41,7 +41,9 @@ export async function POST(request: NextRequest) {
     const bodyCheck = validateBodySize(request, 8192); // 8KB max for signup
     if (!bodyCheck.valid) return bodyCheck.error!;
 
-    const body = await request.json();
+    const parsed = await parseJsonBody(request);
+    if (!parsed.ok) return parsed.error;
+    const body = parsed.data;
     const { email, password, full_name, phone, consent_given, popia_consent } = body;
 
     // Signup is always 'client' role — no role escalation possible

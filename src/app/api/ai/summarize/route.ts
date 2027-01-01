@@ -8,7 +8,7 @@
 
 import { NextRequest } from 'next/server';
 import { summarizeDocument } from '@/lib/llm-service';
-import { apiResponse, apiError, requireAuth, checkRateLimit } from '@/lib/middleware';
+import { apiError, apiResponse, checkRateLimit, parseJsonBody, requireAuth } from '@/lib/middleware';
 import { aiChatRateLimiter } from '@/lib/security';
 
 // ============================================
@@ -29,7 +29,9 @@ export async function POST(request: NextRequest) {
       return apiError('Rate limit exceeded. Please wait before summarizing another document.', 429, 'RATE_LIMITED');
     }
 
-    const body = await request.json();
+    const parsed = await parseJsonBody(request);
+    if (!parsed.ok) return parsed.error;
+    const body = parsed.data;
     const { content, documentType } = body;
 
     if (!content || typeof content !== 'string' || content.trim().length < 50) {

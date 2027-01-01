@@ -1,0 +1,131 @@
+=============================================
+ QA SUITE v2 — 2027-01-01 15:24:01Z
+ identity: qa-1798817041@example.com
+=============================================
+
+===== PHASE 0 — INFRASTRUCTURE & PUBLIC SURFACE [15:24:01] =====
+  [PASS] GET /api/health (200)
+  [PASS] health payload healthy
+  [PASS] GET / (home) (200)
+  [PASS] GET /robots.txt (200)
+  [PASS] GET /sitemap.xml (200)
+  [PASS] GET /og-image.png (200)
+  [PASS] GET /api/pricing (200)
+  [PASS] pricing has 3 plans (3)
+  [PASS] unknown page → 404 (404)
+  [PASS] unknown api anon → 401 (edge gate) (401)
+  [PASS] GET /api/report (public by design) (200)
+  [PASS] header content-security-policy
+  [PASS] header strict-transport-security
+  [PASS] header x-content-type-options
+  [PASS] header permissions-policy
+  [PASS] header referrer-policy
+
+--- restart [15:24:02] (clear in-memory rate buckets) ---
+  ready after 6s
+
+===== PHASE 1a — SIGNUP VALIDATION MATRIX [15:24:13] =====
+  [PASS] missing fields → 400 (400)
+  [PASS] invalid email → 400 (400)
+  [PASS] weak password → 400 (400)
+  [PASS] foreign Origin → CSRF 403 (403)
+
+--- restart [15:24:13] (clear in-memory rate buckets) ---
+  ready after 6s
+
+===== PHASE 1b — MALFORMED JSON CONTRACT (v2 fix) [15:24:24] =====
+  [PASS] signup malformed JSON → 400 (v2 fix) (400)
+
+--- restart [15:24:24] (clear in-memory rate buckets) ---
+  ready after 6s
+
+===== PHASE 2 — SIGNUP HAPPY PATH, POPIA, DUPLICATE, RATE LIMIT [15:24:35] =====
+  [PASS] valid signup → 201 (201)
+  [PASS] signup returns token
+  [PASS] signup stores sanitized name (QA One Shot)
+  [PASS] signup role is client (client)
+  [PASS] duplicate email → 409 (409)
+  [PASS] no POPIA consent → 400 (400)
+  [PASS] signup 4th attempt → 429 (429)
+
+===== PHASE 3 — LOGIN / SESSION / TOKEN SECURITY [15:24:36] =====
+  [PASS] invalid creds → 401 (401)
+  [PASS] SQLi attempt → 401 (401)
+  [PASS] malformed JSON → 400 (v2 fix) (400)
+  [PASS] foreign Origin → CSRF 403 (403)
+  [PASS] staff login → 200 (200)
+  [PASS] staff token obtained
+  [PASS] staff role managing_director (managing_director)
+  [PASS] QA client login → 200 (200)
+  [PASS] client token obtained
+  [PASS] profile valid token → 200 (200)
+  [PASS] profile garbage token → 401 (401)
+  [PASS] profile forged token → 401 (401)
+  [PASS] profile no token → 401 (401)
+  [PASS] forgot-pw real account: success
+  [PASS] forgot-pw unknown: success (no enumeration)
+
+===== PHASE 4 — RBAC (client vs staff vs anonymous) [15:24:37] =====
+  [PASS] anon GET /api/cases → 401 (401)
+  [PASS] anon GET /api/tasks → 401 (401)
+  [PASS] anon GET /api/leads → 401 (401)
+  [PASS] client GET /api/leads → 403 (403)
+  [PASS] client GET /api/analytics → 403 (403)
+  [PASS] client GET /api/crm → 403 (403)
+  [PASS] client GET /api/crm/users → 403 (403)
+  [PASS] client GET /api/staff → 403 (403)
+  [PASS] client GET /api/management → 403 (403)
+  [PASS] client GET /api/hr → 403 (403)
+  [PASS] client GET /api/backup → 403 (403)
+  [PASS] client POST /api/cases → 403 (403)
+  [PASS] client POST /api/admin/seed-pricing → 403 (403)
+  [PASS] anon POST /api/admin/seed-pricing → 401 (401)
+  [PASS] client GET /api/staff/advisors → 200 (booking support) (200)
+  [PASS] staff GET /api/leads → 200 (200)
+  [PASS] staff GET /api/analytics → 200 (200)
+  [PASS] staff GET /api/crm → 200 (200)
+  [PASS] staff GET /api/dashboard → 200 (200)
+  [PASS] staff GET /api/backup → 200 (200)
+
+===== PHASE 5 — CLIENT RESOURCES (QA client) [15:24:38] =====
+  [PASS] client GET /api/cases → 200 (200)
+  [PASS] client GET /api/consultations → 200 (200)
+  [PASS] client GET /api/tasks → 200 (200)
+  [PASS] client GET /api/documents → 200 (200)
+  [PASS] client GET /api/messages → 200 (200)
+  [PASS] client GET /api/notifications → 200 (200)
+  [PASS] client GET /api/subscriptions → 200 (200)
+  [PASS] client GET /api/articles → 200 (200)
+  [PASS] client GET /api/showcase-slides → 200 (200)
+  [PASS] cases/not-a-uuid → 404 (no 500)
+  [PASS] client books consultation → 201 (201)
+
+===== PHASE 6 — INPUT VALIDATION & PAYLOAD SAFETY [15:24:39] =====
+  [PASS] ai/chat empty message → 400 (400)
+  [PASS] ai/chat >2000 chars → 400 (400)
+  [PASS] ai/chat malformed JSON → 400 (v2 fix) (400)
+  [PASS] ai/intake invalid email → 400 (400)
+  [PASS] profile: no raw script tags (stored-XSS guard)
+  [PASS] nonexistent UUID case (staff) → 404 (no 500)
+
+===== PHASE 7 — PAYMENTS (PayFast sandbox) [15:24:39] =====
+  [PASS] payfast checkout → 200 (200)
+  [PASS] checkout → sandbox.payfast.co.za
+  [PASS] payfast notify garbage CT → 400 (v2 fix) (400)
+
+===== PHASE 8 — AI (z-ai primary provider) [15:24:39] =====
+  [PASS] ai/chat answer → 200 (200)
+  [PASS] ai/chat answer has content (613 chars)
+  [PASS] ai/chat used z-ai provider
+  [PASS] ai/intake analysis → 201 (201)
+  [PASS] ai/intake returns analysis
+
+===== PHASE 9 — LOGIN RATE LIMIT (5 / 5 min) [15:24:46] =====
+  [PASS] login after bucket exhausted → 429 (429)
+
+===== SUMMARY [15:24:46] =====
+
+RESULT: 89 passed, 0 failed, 0 skipped — 15:24:46
+
+scripts/qa-suite.sh: line 256: SUMMARY: unbound variable
+EXIT:0

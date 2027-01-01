@@ -4,7 +4,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAuth, checkRateLimit } from '@/lib/middleware';
+import { requireAuth, checkRateLimit, parseJsonBody } from '@/lib/middleware';
 import { aiChatRateLimiter } from '@/lib/security';
 
 export async function POST(request: NextRequest) {
@@ -21,7 +21,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Rate limit exceeded. Please wait a moment.' }, { status: 429 });
     }
 
-    const { text, voice = 'tongtong', speed = 1.0 } = await request.json();
+    const parsed = await parseJsonBody(request);
+    if (!parsed.ok) return parsed.error;
+    const { text, voice = 'tongtong', speed = 1.0 } = parsed.data as { text?: string; voice?: string; speed?: number };
 
     if (!text || typeof text !== 'string' || text.trim().length === 0) {
       return NextResponse.json({ success: false, error: 'Text is required' }, { status: 400 });

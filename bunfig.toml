@@ -1,0 +1,8 @@
+# Bun configuration
+# Docs: https://bun.sh/docs/runtime/bunfig
+
+[test]
+# bun test runs with NODE_ENV=test, in which mode Bun skips .env.local —
+# without this preload the fail-fast secret guards in security.ts/local-auth.ts
+# throw and all encrypt/auth tests fail. See scripts/test-env.ts.
+preload = ["./scripts/test-env.ts"]

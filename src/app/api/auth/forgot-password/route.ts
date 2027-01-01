@@ -13,7 +13,7 @@
 
 import { NextRequest } from 'next/server';
 import { authRateLimiter, isValidEmail } from '@/lib/security';
-import { apiResponse, apiError, checkRateLimit, validateBodySize, validateCSRF } from '@/lib/middleware';
+import { apiError, apiResponse, checkRateLimit, parseJsonBody, validateBodySize, validateCSRF } from '@/lib/middleware';
 import { createAuditLog } from '@/lib/audit';
 import { db } from '@/lib/db';
 import { sendEmail } from '@/lib/email-service';
@@ -41,7 +41,9 @@ export async function POST(request: NextRequest) {
   };
 
   try {
-    const body = await request.json();
+    const parsed = await parseJsonBody(request);
+    if (!parsed.ok) return parsed.error;
+    const body = parsed.data;
     const { email } = body;
 
     if (!email || typeof email !== 'string' || !isValidEmail(email)) {

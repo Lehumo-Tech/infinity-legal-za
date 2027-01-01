@@ -9,7 +9,7 @@ import { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
 import { hasPermission, PERMISSIONS, type RoleKey } from '@/lib/auth';
 import { apiRateLimiter, isValidEmail, sanitizeString } from '@/lib/security';
-import { apiResponse, apiError, requireAuth, checkRateLimit, getPaginationParams, createPaginationResult } from '@/lib/middleware';
+import { apiError, apiResponse, checkRateLimit, createPaginationResult, getPaginationParams, parseJsonBody, requireAuth } from '@/lib/middleware';
 import { createAuditLog } from '@/lib/audit';
 import { serverTrack } from '@/lib/posthog';
 
@@ -117,7 +117,9 @@ export async function POST(request: NextRequest) {
       return apiError('Insufficient permissions', 403, 'FORBIDDEN');
     }
 
-    const body = await request.json();
+    const parsed = await parseJsonBody(request);
+    if (!parsed.ok) return parsed.error;
+    const body = parsed.data;
     const { first_name, last_name, email, phone, case_type, description, estimated_value, urgency } = body;
 
     if (!first_name || !last_name || !email) {

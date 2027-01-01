@@ -5,7 +5,7 @@
  */
 
 import { NextRequest } from 'next/server';
-import { apiResponse, apiError, requireAuth, checkRateLimit } from '@/lib/middleware';
+import { apiError, apiResponse, checkRateLimit, parseJsonBody, requireAuth } from '@/lib/middleware';
 import { apiRateLimiter } from '@/lib/security';
 import { translateText, detectLanguage, checkTranslationRateLimit, SOUTH_AFRICAN_LANGUAGES } from '@/lib/translate';
 
@@ -31,7 +31,9 @@ export async function POST(request: NextRequest) {
     }
 
     // Parse request body
-    const body = await request.json();
+    const parsed = await parseJsonBody(request);
+    if (!parsed.ok) return parsed.error;
+    const body = parsed.data;
     const { text, source, target } = body;
 
     if (!text || typeof text !== 'string') {

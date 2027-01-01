@@ -8,7 +8,7 @@ import { NextRequest } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { apiRateLimiter } from '@/lib/security';
-import { apiResponse, apiError, requireAuth, checkRateLimit } from '@/lib/middleware';
+import { apiError, apiResponse, checkRateLimit, parseJsonBody, requireAuth } from '@/lib/middleware';
 
 export async function GET(
   request: NextRequest,
@@ -54,7 +54,9 @@ export async function PATCH(
     }
 
     const { slug } = await params;
-    const body = await request.json();
+    const parsed = await parseJsonBody(request);
+    if (!parsed.ok) return parsed.error;
+    const body = parsed.data;
 
     // Find article by slug
     const existing = await db.legalArticle.findUnique({ where: { slug } });

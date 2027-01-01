@@ -9,7 +9,7 @@
 import { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
 import { apiRateLimiter } from '@/lib/security';
-import { requireAuth, apiResponse, apiError, checkRateLimit } from '@/lib/middleware';
+import { apiError, apiResponse, checkRateLimit, parseJsonBody, requireAuth } from '@/lib/middleware';
 import { createAuditLog } from '@/lib/audit';
 
 // Seed defaults — inserted into the DB on first access if missing.
@@ -129,7 +129,9 @@ export async function PATCH(request: NextRequest) {
       return apiError('Insufficient privileges', 403, 'ROLE_FORBIDDEN');
     }
 
-    const body = await request.json();
+    const parsed = await parseJsonBody(request);
+    if (!parsed.ok) return parsed.error;
+    const body = parsed.data;
     const { id, value } = body;
 
     if (!id || value === undefined || value === null) {

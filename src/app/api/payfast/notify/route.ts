@@ -21,8 +21,17 @@ import { createAuditLog } from '@/lib/audit';
 
 export async function POST(request: NextRequest) {
   try {
-    // Parse the form-encoded body from PayFast
-    const formData = await request.formData();
+    // Parse the form-encoded body from PayFast. A body that cannot be parsed
+    // (wrong content-type, garbage) is not an ITN at all — it must be a 400,
+    // NOT the blanket 200-ack: acknowledging junk lets attackers probe the
+    // endpoint and get a fake "accepted" response. (QA finding.)
+    let formData: FormData;
+    try {
+      formData = await request.formData();
+    } catch {
+      console.error('PayFast ITN: unparseable body (expected form-encoded)');
+      return new NextResponse('BAD_REQUEST_BODY', { status: 400 });
+    }
     const itnData: Record<string, string> = {};
 
     for (const [key, value] of formData.entries()) {
@@ -232,7 +241,10 @@ export async function POST(request: NextRequest) {
     return new NextResponse('OK', { status: 200 });
   } catch (error) {
     console.error('PayFast ITN processing error:', error);
-    // Still return 200 to prevent PayFast from retrying unnecessarily
-    return new NextResponse('OK', { status: 200 });
+    // Return 500 so PayFast retries the ITN later. A blanket 200 here would
+    // permanently drop any payment whose post-verification processing failed
+    // (PayFast stops retrying once it sees 200). Validation/parse failures are
+    // already handled with 4xx above and never reach this catch.
+    return new NextResponse('ITN_PROCESSING_ERROR', { status: 500 });
   }
 }

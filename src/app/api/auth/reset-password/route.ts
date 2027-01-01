@@ -11,7 +11,7 @@
 
 import { NextRequest } from 'next/server';
 import { validatePasswordStrength } from '@/lib/auth';
-import { apiResponse, apiError, validateBodySize, validateCSRF, checkRateLimit } from '@/lib/middleware';
+import { apiError, apiResponse, checkRateLimit, parseJsonBody, validateBodySize, validateCSRF } from '@/lib/middleware';
 import { createAuditLog } from '@/lib/audit';
 import { authRateLimiter } from '@/lib/security';
 import { db } from '@/lib/db';
@@ -33,7 +33,9 @@ export async function POST(request: NextRequest) {
   if (!bodyCheck.valid) return bodyCheck.error!;
 
   try {
-    const body = await request.json();
+    const parsed = await parseJsonBody(request);
+    if (!parsed.ok) return parsed.error;
+    const body = parsed.data;
     const { token, password } = body;
 
     if (!token || !password) {

@@ -14,7 +14,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { legalChat, clearLegalChat } from '@/lib/llm-service';
-import { checkRateLimit, requireAuth } from '@/lib/middleware';
+import { checkRateLimit, parseJsonBody, requireAuth } from '@/lib/middleware';
 import { aiChatRateLimiter, RateLimiter } from '@/lib/security';
 import { registerLimiterConfig } from '@/lib/rate-limit';
 import { db } from '@/lib/db';
@@ -53,7 +53,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body = await request.json();
+    const parsed = await parseJsonBody(request);
+    if (!parsed.ok) return parsed.error;
+    const body = parsed.data;
     const { message, sessionId } = body;
 
     if (!message || typeof message !== 'string' || message.trim().length === 0) {

@@ -17,7 +17,7 @@
 import { NextRequest } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
-import { apiResponse, apiError, checkRateLimit } from '@/lib/middleware';
+import { apiError, apiResponse, checkRateLimit, parseJsonBody } from '@/lib/middleware';
 import { intakeRateLimiter, isValidEmail, sanitizeString } from '@/lib/security';
 import { analyzeIntake } from '@/lib/llm-service';
 
@@ -98,7 +98,9 @@ export async function POST(request: NextRequest) {
       return apiError('Too many requests. Please try again later.', 429, 'RATE_LIMITED');
     }
 
-    const body = await request.json();
+    const parsed = await parseJsonBody(request);
+    if (!parsed.ok) return parsed.error;
+    const body = parsed.data;
     const { name, email, phone, caseType, description, urgency, consent_given, popia_consent, opposing_party, estimated_value } = body;
 
     // ---- Validation ----

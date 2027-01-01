@@ -7,7 +7,7 @@
  * Returns: { success, data: { url } } — redirect the browser to the URL
  */
 import { NextRequest } from 'next/server';
-import { apiResponse, apiError, requireAuth, validateCSRF, validateBodySize } from '@/lib/middleware';
+import { apiError, apiResponse, parseJsonBody, requireAuth, validateBodySize, validateCSRF } from '@/lib/middleware';
 import { createCheckoutSession, isStripeEnabled, getStripeStatus } from '@/lib/stripe';
 
 export async function POST(request: NextRequest) {
@@ -32,7 +32,9 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body = await request.json();
+    const parsed = await parseJsonBody(request);
+    if (!parsed.ok) return parsed.error;
+    const body = parsed.data;
     const { planSlug, billingCycle, customerEmail, customerName } = body;
 
     if (!planSlug || !billingCycle || !customerEmail) {

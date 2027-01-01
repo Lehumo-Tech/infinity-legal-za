@@ -4,7 +4,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { checkRateLimit, requireAuth } from '@/lib/middleware';
+import { checkRateLimit, parseJsonBody, requireAuth } from '@/lib/middleware';
 import { aiChatRateLimiter } from '@/lib/security';
 
 const SUPPORTED_SIZES = ['1024x1024', '768x1344', '864x1152', '1344x768', '1152x864', '1440x720', '720x1440'];
@@ -22,7 +22,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Rate limit exceeded' }, { status: 429 });
     }
 
-    const body = await request.json();
+    const parsed = await parseJsonBody(request);
+    if (!parsed.ok) return parsed.error;
+    const body = parsed.data;
     const { prompt, size = '1024x1024' } = body;
 
     if (!prompt || typeof prompt !== 'string' || prompt.trim().length === 0) {

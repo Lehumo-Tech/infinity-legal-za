@@ -256,6 +256,19 @@ export default function HomePageClient() {
   // The auth state (isAuthenticated, user, token) is derived from the auth context
   // Sessions are managed via the local auth-token cookie + Bearer token fallback
 
+  // Deep-link support: /?auth=signup|login opens the LoginScreen in the right
+  // mode (the legacy /sign-up and /sign-in routes redirect here).
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mode = new URLSearchParams(window.location.search).get('auth');
+    if (mode === 'signup' || mode === 'login') {
+      setShowLogin(true);
+      setInitialSignup(mode === 'signup');
+      // Clean the URL so a later refresh doesn't force the login overlay again
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
+
   // Loading timeout — prevent infinite loading spinner (8 second max)
   useEffect(() => {
     if (authLoading) {
@@ -2279,10 +2292,16 @@ function ConsultationsView({ token, consultations, onRefresh, user, staff }: {
       if (data.success) {
         setShowCreate(false);
         setForm({ client_name: '', client_email: '', attorney_id: '', case_id: '', scheduled_at: '', duration_minutes: 60, meeting_type: 'in_person', notes: '' });
+        toast.success('Consultation scheduled');
         onRefresh();
+      } else {
+        // QA finding: booking failures (e.g. 404 CLIENT_NOT_FOUND for a mistyped
+        // client email) were completely silent — dialog stayed open, no feedback.
+        toast.error(data.error?.message || 'Failed to schedule consultation');
       }
     } catch (e) {
       console.error('Create consultation error:', e);
+      toast.error('Network error while scheduling consultation');
     }
     setCreating(false);
   };

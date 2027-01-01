@@ -6,7 +6,7 @@
  */
 
 import { NextRequest } from 'next/server';
-import { apiResponse, apiError, requireAuth } from '@/lib/middleware';
+import { apiError, apiResponse, parseJsonBody, requireAuth } from '@/lib/middleware';
 import { sendEmail } from '@/lib/email-service';
 import { sendSms, formatSaPhone } from '@/lib/sms-service';
 import { renderEmailTemplate, renderSmsTemplate } from '@/lib/communication-templates';
@@ -21,7 +21,9 @@ export async function POST(request: NextRequest) {
       return apiError('Insufficient permissions', 403, 'FORBIDDEN');
     }
 
-    const body = await request.json();
+    const parsed = await parseJsonBody(request);
+    if (!parsed.ok) return parsed.error;
+    const body = parsed.data;
     const { userId, email, fullName, phone } = body;
 
     if (!userId || !email || !fullName) {

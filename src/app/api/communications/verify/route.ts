@@ -5,7 +5,7 @@
  */
 
 import { NextRequest } from 'next/server';
-import { apiResponse, apiError, checkRateLimit, validateCSRF, requireAuth } from '@/lib/middleware';
+import { apiError, apiResponse, checkRateLimit, parseJsonBody, requireAuth, validateCSRF } from '@/lib/middleware';
 import { sendEmail } from '@/lib/email-service';
 import { sendSms, formatSaPhone } from '@/lib/sms-service';
 import { renderEmailTemplate, renderSmsTemplate, generateOtp } from '@/lib/communication-templates';
@@ -26,7 +26,9 @@ export async function POST(request: NextRequest) {
       return apiError('Too many verification attempts. Please try again later.', 429, 'RATE_LIMITED');
     }
 
-    const body = await request.json();
+    const parsed = await parseJsonBody(request);
+    if (!parsed.ok) return parsed.error;
+    const body = parsed.data;
     const { email, phone, channel = 'email', userId } = body;
 
     if (!email && !phone) {

@@ -5,7 +5,7 @@
 
 import { NextRequest } from 'next/server';
 import { Prisma } from '@prisma/client';
-import { apiResponse, apiError, requireAuth, checkRateLimit } from '@/lib/middleware';
+import { apiError, apiResponse, checkRateLimit, parseJsonBody, requireAuth } from '@/lib/middleware';
 import { apiRateLimiter, sanitizeString } from '@/lib/security';
 import { db } from '@/lib/db';
 
@@ -81,7 +81,9 @@ export async function POST(request: NextRequest) {
       return apiError('Only administrators can create articles', 403, 'FORBIDDEN');
     }
 
-    const body = await request.json();
+    const parsed = await parseJsonBody(request);
+    if (!parsed.ok) return parsed.error;
+    const body = parsed.data;
     const { title, subtitle, content, summary, category, tags, slug, cover_image_url, reading_time_min, is_featured } = body;
 
     if (!title || !content || !slug) {

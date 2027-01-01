@@ -8,7 +8,7 @@
 
 import { NextRequest } from 'next/server';
 import { generateLegalMemo } from '@/lib/llm-service';
-import { apiResponse, apiError, requireAuth, checkRateLimit } from '@/lib/middleware';
+import { apiError, apiResponse, checkRateLimit, parseJsonBody, requireAuth } from '@/lib/middleware';
 import { aiChatRateLimiter } from '@/lib/security';
 
 // ============================================
@@ -29,7 +29,9 @@ export async function POST(request: NextRequest) {
       return apiError('Rate limit exceeded. Please wait before generating another memo.', 429, 'RATE_LIMITED');
     }
 
-    const body = await request.json();
+    const parsed = await parseJsonBody(request);
+    if (!parsed.ok) return parsed.error;
+    const body = parsed.data;
     const { facts, issues, jurisdiction } = body;
 
     if (!facts || typeof facts !== 'string' || facts.trim().length < 20) {

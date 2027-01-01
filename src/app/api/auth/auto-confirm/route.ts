@@ -14,7 +14,7 @@
  */
 
 import { NextRequest } from 'next/server';
-import { apiResponse, apiError, checkRateLimit, validateBodySize } from '@/lib/middleware';
+import { apiError, apiResponse, checkRateLimit, parseJsonBody, validateBodySize } from '@/lib/middleware';
 import { signupRateLimiter } from '@/lib/security';
 import { createAuditLog } from '@/lib/audit';
 import { confirmLocalEmail } from '@/lib/local-auth';
@@ -32,7 +32,9 @@ export async function POST(request: NextRequest) {
     const bodyCheck = validateBodySize(request, 4096);
     if (!bodyCheck.valid) return bodyCheck.error!;
 
-    const body = await request.json();
+    const parsed = await parseJsonBody(request);
+    if (!parsed.ok) return parsed.error;
+    const body = parsed.data;
     const { user_id, email } = body;
 
     if (!user_id && !email) {

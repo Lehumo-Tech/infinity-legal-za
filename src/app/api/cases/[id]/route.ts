@@ -7,7 +7,7 @@ import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { hasPermission, PERMISSIONS, type RoleKey } from '@/lib/auth';
 import { apiRateLimiter, sanitizeString } from '@/lib/security';
-import { apiResponse, apiError, requireAuth, checkRateLimit } from '@/lib/middleware';
+import { apiError, apiResponse, checkRateLimit, parseJsonBody, requireAuth } from '@/lib/middleware';
 import { createAuditLog } from '@/lib/audit';
 
 // Valid enum values per Prisma schema
@@ -128,7 +128,9 @@ export async function PUT(
       return apiError('Case not found', 404, 'CASE_NOT_FOUND');
     }
 
-    const body = await request.json();
+    const parsed = await parseJsonBody(request);
+    if (!parsed.ok) return parsed.error;
+    const body = parsed.data;
     const {
       title,
       description,

@@ -14,7 +14,7 @@
  */
 
 import { NextRequest } from 'next/server';
-import { apiResponse, apiError, checkRateLimit, validateBodySize, validateCSRF, requireAuth } from '@/lib/middleware';
+import { apiError, apiResponse, checkRateLimit, parseJsonBody, requireAuth, validateBodySize, validateCSRF } from '@/lib/middleware';
 import { sendEmail, isEmailConfigured } from '@/lib/email-service';
 import { sendSms, isSmsConfigured, formatSaPhone } from '@/lib/sms-service';
 import { renderEmailTemplate, renderSmsTemplate } from '@/lib/communication-templates';
@@ -61,7 +61,9 @@ export async function POST(request: NextRequest) {
     const sizeCheck = validateBodySize(request, 1024 * 1024);
     if (!sizeCheck.valid) return sizeCheck.error!;
 
-    const body = await request.json();
+    const parsed = await parseJsonBody(request);
+    if (!parsed.ok) return parsed.error;
+    const body = parsed.data;
     const { channel, template, to, subject, body: content, variables = {}, category, userId, recipientName } = body;
 
     if (!channel || !to) {

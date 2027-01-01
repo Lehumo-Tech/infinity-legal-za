@@ -4,7 +4,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { checkRateLimit, requireAuth } from '@/lib/middleware';
+import { checkRateLimit, parseJsonBody, requireAuth } from '@/lib/middleware';
 import { aiChatRateLimiter } from '@/lib/security';
 
 export async function POST(request: NextRequest) {
@@ -20,7 +20,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Rate limit exceeded' }, { status: 429 });
     }
 
-    const body = await request.json();
+    const parsed = await parseJsonBody(request);
+    if (!parsed.ok) return parsed.error;
+    const body = parsed.data;
     const { image_url, question = 'Describe this image in detail' } = body;
 
     if (!image_url || typeof image_url !== 'string') {

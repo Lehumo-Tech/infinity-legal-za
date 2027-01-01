@@ -6,7 +6,7 @@
 import { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
 import { apiRateLimiter } from '@/lib/security';
-import { apiResponse, apiError, requireAuth, checkRateLimit, getPaginationParams, createPaginationResult } from '@/lib/middleware';
+import { apiError, apiResponse, checkRateLimit, createPaginationResult, getPaginationParams, parseJsonBody, requireAuth } from '@/lib/middleware';
 import { createAuditLog } from '@/lib/audit';
 
 // GET - List notifications for current user
@@ -100,7 +100,9 @@ export async function PUT(request: NextRequest) {
     const auth = await requireAuth(request);
     if (!auth.authenticated) return auth.error!;
 
-    const body = await request.json();
+    const parsed = await parseJsonBody(request);
+    if (!parsed.ok) return parsed.error;
+    const body = parsed.data;
     const { notification_id } = body;
 
     if (!notification_id) {

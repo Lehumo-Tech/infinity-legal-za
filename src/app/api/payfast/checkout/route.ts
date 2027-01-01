@@ -7,7 +7,7 @@
 import { NextRequest } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
-import { requireAuth, checkRateLimit, apiResponse, apiError } from '@/lib/middleware';
+import { apiError, apiResponse, checkRateLimit, parseJsonBody, requireAuth } from '@/lib/middleware';
 import { apiRateLimiter } from '@/lib/security';
 import {
   buildPaymentForm,
@@ -38,7 +38,9 @@ export async function POST(request: NextRequest) {
     }
 
     // Parse request body
-    const body = await request.json();
+    const parsed = await parseJsonBody(request);
+    if (!parsed.ok) return parsed.error;
+    const body = parsed.data;
     const { planId, planSlug, billingCycle } = body as { planId?: string; planSlug?: string; billingCycle: BillingCycle };
 
     // Accept either planId (UUID) or planSlug (e.g. 'civil', 'labour', 'extensive')

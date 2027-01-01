@@ -6,7 +6,7 @@ import { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
 import { hasPermission, PERMISSIONS, isStaff, type RoleKey } from '@/lib/auth';
 import { apiRateLimiter, sanitizeString } from '@/lib/security';
-import { apiResponse, apiError, requireAuth, checkRateLimit } from '@/lib/middleware';
+import { apiError, apiResponse, checkRateLimit, parseJsonBody, requireAuth } from '@/lib/middleware';
 import { createAuditLog } from '@/lib/audit';
 
 // Valid enum values per schema
@@ -124,7 +124,9 @@ export async function PUT(
     const forbidden = assertDocumentOwnership(existingDoc, auth.user);
     if (forbidden) return forbidden;
 
-    const body = await request.json();
+    const parsed = await parseJsonBody(request);
+    if (!parsed.ok) return parsed.error;
+    const body = parsed.data;
     const {
       description,
       document_type,

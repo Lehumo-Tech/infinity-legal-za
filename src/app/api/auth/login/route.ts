@@ -32,7 +32,14 @@ export async function POST(request: NextRequest) {
     const bodyCheck = validateBodySize(request, 4096); // 4KB max for login
     if (!bodyCheck.valid) return bodyCheck.error!;
 
-    const body = await request.json();
+    // Malformed JSON must fail as a 400 client error, not crash to the
+    // generic 500 handler (QA finding: 'not json' body → 500 LOGIN_ERROR).
+    let body: { email?: unknown; password?: unknown };
+    try {
+      body = await request.json();
+    } catch {
+      return apiError('Request body must be valid JSON', 400, 'INVALID_JSON');
+    }
     const { email, password } = body;
 
     // Input validation

@@ -254,6 +254,43 @@ export function validateBodySize(request: NextRequest, maxBytes: number = 10 * 1
 }
 
 // ============================================
+// MIDDLEWARE: SAFE JSON BODY PARSING
+// ============================================
+
+/**
+ * Parse a JSON request body, returning a 400 response on malformed JSON
+ * instead of letting the parse error bubble to the route's outer catch
+ * (which conventionally returns a generic 500).
+ *
+ * Usage:
+ *   const parsed = await parseJsonBody(request);
+ *   if (!parsed.ok) return parsed.error;
+ *   const body = parsed.data;
+ *
+ * (QA systemic finding: `const body = await request.json()` in ~35 routes
+ * crashed to 500 on malformed bodies.)
+ */
+// NOTE: default generic is intentionally `any` — the call sites previously
+// used `await request.json()` (typed any), and narrowing to Record<string,
+// unknown> here breaks ~35 routes' downstream Prisma `Exact<>` inference.
+// The point of this helper is the runtime contract (400 on malformed JSON),
+// not stricter typing.
+export async function parseJsonBody<T = any>(
+  request: NextRequest,
+): Promise<{ ok: true; data: T } | { ok: false; error: ReturnType<typeof apiError> }> {
+  let data: T;
+  try {
+    data = await request.json();
+  } catch {
+    return {
+      ok: false,
+      error: apiError('Request body must be valid JSON', 400, 'INVALID_JSON'),
+    };
+  }
+  return { ok: true, data };
+}
+
+// ============================================
 // MIDDLEWARE: CSRF PROTECTION
 // ============================================
 

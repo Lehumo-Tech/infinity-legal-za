@@ -20,7 +20,7 @@ import { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
 import { hasPermission, PERMISSIONS, type RoleKey } from '@/lib/auth';
 import { apiRateLimiter } from '@/lib/security';
-import { apiResponse, apiError, requireAuth, checkRateLimit, validateCSRF } from '@/lib/middleware';
+import { apiError, apiResponse, checkRateLimit, parseJsonBody, requireAuth, validateCSRF } from '@/lib/middleware';
 import { createAuditLog } from '@/lib/audit';
 import { hashPassword } from '@/lib/local-auth';
 import { sendEmail } from '@/lib/email-service';
@@ -89,7 +89,9 @@ export async function POST(
     // Parse body (optional create_case flag)
     let createCaseFlag = false;
     try {
-      const body = await request.json();
+      const parsed = await parseJsonBody(request);
+      if (!parsed.ok) return parsed.error;
+      const body = parsed.data;
       createCaseFlag = !!body?.create_case;
     } catch {
       // Body may be empty — that's fine, default to no case creation

@@ -11,7 +11,7 @@
 import { NextRequest } from 'next/server';
 import { analyzeIntake } from '@/lib/llm-service';
 import { db } from '@/lib/db';
-import { apiResponse, apiError, checkRateLimit, requireAuth, getPaginationParams, createPaginationResult } from '@/lib/middleware';
+import { apiError, apiResponse, checkRateLimit, createPaginationResult, getPaginationParams, parseJsonBody, requireAuth } from '@/lib/middleware';
 import { intakeRateLimiter, isValidEmail, sanitizeString } from '@/lib/security';
 import { isStaff, type RoleKey } from '@/lib/auth';
 
@@ -73,7 +73,9 @@ export async function POST(request: NextRequest) {
       return apiError('Too many requests. Please try again later.', 429, 'RATE_LIMITED');
     }
 
-    const body = await request.json();
+    const parsed = await parseJsonBody(request);
+    if (!parsed.ok) return parsed.error;
+    const body = parsed.data;
     const { name, email, phone, caseType, description, urgency, consent_given, popia_consent } = body;
 
     // ---- Validation ----
